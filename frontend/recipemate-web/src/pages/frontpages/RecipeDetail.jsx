@@ -1,5 +1,5 @@
-import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { Link, useParams } from "react-router-dom";
 import apiClient from "../../utils/apiClient";
 
 export default function RecipeDetail() {
@@ -8,7 +8,7 @@ export default function RecipeDetail() {
   const {
     data: recipe,
     isLoading,
-    error,
+    isError,
   } = useQuery({
     queryKey: ["recipe", id],
     queryFn: async () => {
@@ -17,170 +17,193 @@ export default function RecipeDetail() {
     },
   });
 
-  const handleAddFavorite = async () => {
-    try {
-      await apiClient.post("/favorites", {
-        user_id: 1,
-        recipe_id: recipe.id,
-      });
+  const ingredients = (() => {
+    if (!recipe) return [];
 
-      alert("Resep berhasil disimpan ke favorit!");
-    } catch (error) {
-      alert(
-        error.response?.data?.message ||
-        "Gagal menambahkan resep ke favorit."
-      );
+    if (Array.isArray(recipe.ingredientsList)) {
+      return recipe.ingredientsList.map((item) => {
+        const ingredient = item.ingredient?.name || item.name || item.ingredient_name;
+        const quantity = item.pivot?.quantity || item.quantity;
+
+        return quantity
+          ? `${quantity} ${ingredient || ""}`.trim()
+          : ingredient;
+      }).filter(Boolean);
     }
-  };
+
+    if (Array.isArray(recipe.ingredients)) {
+      return recipe.ingredients;
+    }
+
+    if (typeof recipe.ingredients === "string") {
+      return recipe.ingredients
+        .split(/[,;\n]/)
+        .map((item) => item.trim())
+        .filter(Boolean);
+    }
+
+    return [];
+  })();
+
+  const instructions = (() => {
+    if (!recipe?.instructions) return [];
+
+    if (Array.isArray(recipe.instructions)) {
+      return recipe.instructions;
+    }
+
+    return recipe.instructions
+      .split(/\n|(?=\d+[.)]\s*)/)
+      .map((item) => item.replace(/^\d+[.)]\s*/, "").trim())
+      .filter(Boolean);
+  })();
 
   if (isLoading) {
     return (
-      <div className="min-h-[70vh] flex items-center justify-center">
-        <p className="text-[#796653] text-lg">
-          Memuat detail resep...
-        </p>
+      <div className="min-h-[60vh] flex items-center justify-center text-[#796653]">
+        Loading recipe...
       </div>
     );
   }
 
-  if (error || !recipe) {
+  if (isError || !recipe) {
     return (
-      <div className="min-h-[70vh] flex flex-col items-center justify-center px-6">
-        <h2 className="text-2xl font-bold text-[#4B3621] mb-3">
-          Resep Tidak Ditemukan
-        </h2>
-        <p className="text-[#796653] mb-6">
-          Maaf, resep yang kamu cari tidak tersedia.
-        </p>
+      <div className="min-h-[60vh] flex flex-col items-center justify-center gap-4 text-[#4B3621]">
+        <p className="text-lg font-semibold">Recipe not found.</p>
         <Link
           to="/"
-          className="bg-[#8B5E3C] text-white px-6 py-3 rounded-full hover:bg-[#6F4E37] transition"
+          className="text-sm underline text-[#96704F]"
         >
-          Kembali ke Dashboard
+          Back to Home
         </Link>
       </div>
     );
   }
 
   return (
-    <div className="max-w-5xl mx-auto px-6 md:px-10 py-12">
-
-      {/* Back Button */}
+    <div className="max-w-6xl mx-auto px-5 md:px-7 py-6">
       <Link
         to="/"
-        className="inline-flex items-center gap-2 text-[#8B5E3C] hover:text-[#4B3621] font-medium mb-8 transition"
+        className="inline-flex items-center gap-2 text-sm text-[#8A7058] hover:text-[#4B3621] mb-5 transition"
       >
-        <span>←</span>
-        Kembali ke Dashboard
+        ← Back to Recipes
       </Link>
 
-      {/* Recipe Header */}
-      <div className="mb-10">
-        <p className="text-sm font-semibold tracking-widest uppercase text-[#A07856] mb-3">
-          Recipe Details
-        </p>
+      <div className="grid grid-cols-1 md:grid-cols-[38%_62%] items-stretch gap-3 md:gap-0">
 
-        <h1 className="text-3xl md:text-5xl font-bold text-[#4B3621] mb-5">
-          {recipe.title}
-        </h1>
+        {/* LEFT COLUMN */}
+        <div className="h-full flex flex-col md:pr-0">
+          <div className="w-full max-w-[340px] mx-auto md:mx-0">
+            {/* Recipe Image */}
+            <div className="aspect-square w-full rounded-2xl bg-[#E8D8C3] flex items-center justify-center overflow-hidden">
+              {recipe.image ? (
+                <img
+                  src={recipe.image}
+                  alt={recipe.title}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <span className="text-8xl">🍲</span>
+              )}
+            </div>
 
-        <p className="text-[#796653] text-base md:text-lg leading-relaxed max-w-3xl">
-          {recipe.description || "Belum ada deskripsi untuk resep ini."}
-        </p>
-      </div>
+            {/* Description */}
+            <div className="mt-4">
+              <h2 className="text-sm font-semibold text-[#4B3621] mb-1">
+                About This Recipe
+              </h2>
+              <p className="text-sm leading-relaxed text-[#796653]">
+                {recipe.description || "A delicious recipe to try at home."}
+              </p>
+            </div>
 
-      {/* Recipe Information */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-12">
+            {/* Cooking Information */}
+            <div className="grid grid-cols-2 gap-3 mt-4">
+              <div className="bg-white/60 border border-[#E8D8C3] rounded-xl p-3">
+                <p className="text-xs text-[#967F68]">Cooking Time</p>
+                <p className="text-sm font-semibold text-[#4B3621] mt-1">
+                  {recipe.cooking_time || "-"} 
+                  {recipe.cooking_time ? " mins" : ""}
+                </p>
+              </div>
 
-        <div className="bg-[#E8D8C3] rounded-2xl p-6">
-          <p className="text-sm text-[#796653] mb-2">
-            Kategori
-          </p>
-          <h3 className="text-lg font-bold text-[#4B3621]">
-            {recipe.category?.name || "Belum ada kategori"}
-          </h3>
+              <div className="bg-white/60 border border-[#E8D8C3] rounded-xl p-3">
+                <p className="text-xs text-[#967F68]">Servings</p>
+                <p className="text-sm font-semibold text-[#4B3621] mt-1">
+                  {recipe.servings || "-"} 
+                  {recipe.servings ? " people" : ""}
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
 
-        <div className="bg-[#E8D8C3] rounded-2xl p-6">
-          <p className="text-sm text-[#796653] mb-2">
-            Waktu Memasak
-          </p>
-          <h3 className="text-lg font-bold text-[#4B3621]">
-            {recipe.cooking_time
-              ? `${recipe.cooking_time} Menit`
-              : "Belum ditentukan"}
-          </h3>
-        </div>
+        {/* RIGHT COLUMN */}
+        <div className="h-full flex flex-col md:pl-0">
+          {/* Recipe Heading */}
+          <div className="mb-4">
+            <span className="inline-block bg-[#E8D8C3] text-[#76583D] text-xs font-medium px-3 py-1 rounded-full mb-2">
+              {recipe.category?.name || "Recipe"}
+            </span>
 
-        <div className="bg-[#E8D8C3] rounded-2xl p-6">
-          <p className="text-sm text-[#796653] mb-2">
-            Jumlah Porsi
-          </p>
-          <h3 className="text-lg font-bold text-[#4B3621]">
-            {recipe.servings
-              ? `${recipe.servings} Orang`
-              : "Belum ditentukan"}
-          </h3>
-        </div>
+            <h1 className="text-2xl md:text-3xl font-bold uppercase tracking-wide text-[#4B3621] leading-tight">
+              {recipe.title}
+            </h1>
+          </div>
 
-      </div>
-
-      {/* Ingredients and Instructions */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-
-        {/* Ingredients */}
-        <section className="bg-white/70 border border-[#E8D8C3] rounded-2xl p-6 md:p-8">
-          <div className="mb-6">
-            <p className="text-sm text-[#A07856] font-semibold tracking-widest uppercase mb-2">
-              Prepare First
-            </p>
-            <h2 className="text-2xl font-bold text-[#4B3621]">
-              Bahan-bahan
+          {/* Ingredients */}
+          <section className="bg-white/60 border border-[#E8D8C3] rounded-xl p-4 mb-3">
+            <h2 className="text-base font-bold text-[#4B3621] mb-3">
+              Ingredients
             </h2>
-          </div>
 
-          <div className="text-[#796653] leading-8 whitespace-pre-line">
-            {recipe.ingredients || "Belum ada bahan-bahan yang ditambahkan."}
-          </div>
-        </section>
+            {ingredients.length > 0 ? (
+              <ul className="space-y-2">
+                {ingredients.map((item, index) => (
+                  <li
+                    key={index}
+                    className="flex items-start gap-2 text-sm text-[#796653]"
+                  >
+                    <span className="text-[#A47B55]">•</span>
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-[#967F68]">
+                No ingredients available.
+              </p>
+            )}
+          </section>
 
-        {/* Instructions */}
-        <section className="bg-white/70 border border-[#E8D8C3] rounded-2xl p-6 md:p-8">
-          <div className="mb-6">
-            <p className="text-sm text-[#A07856] font-semibold tracking-widest uppercase mb-2">
-              Let's Start Cooking
-            </p>
-            <h2 className="text-2xl font-bold text-[#4B3621]">
-              Cara Membuat
+          {/* Instructions */}
+          <section className="bg-white/60 border border-[#E8D8C3] rounded-xl p-4 flex-1">
+            <h2 className="text-base font-bold text-[#4B3621] mb-3">
+              Instructions
             </h2>
-          </div>
 
-          <div className="text-[#796653] leading-8 whitespace-pre-line">
-            {recipe.instructions || "Belum ada langkah memasak yang ditambahkan."}
-          </div>
-        </section>
-
-      </div>
-
-      {/* Favorite Button */}
-      <div className="mt-10 flex flex-col sm:flex-row items-center justify-between gap-5 bg-[#E8D8C3] rounded-2xl p-6 md:p-8">
-        <div>
-          <h3 className="text-xl font-bold text-[#4B3621] mb-2">
-            Suka dengan resep ini?
-          </h3>
-          <p className="text-sm text-[#796653]">
-            Simpan resep ini agar mudah ditemukan kembali.
-          </p>
+            {instructions.length > 0 ? (
+              <ol className="space-y-3">
+                {instructions.map((step, index) => (
+                  <li
+                    key={index}
+                    className="flex items-start gap-3 text-sm text-[#796653] leading-relaxed"
+                  >
+                    <span className="shrink-0 w-6 h-6 rounded-full bg-[#E8D8C3] text-[#76583D] flex items-center justify-center text-xs font-semibold">
+                      {index + 1}
+                    </span>
+                    <span className="pt-0.5">{step}</span>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="text-sm text-[#967F68]">
+                No instructions available.
+              </p>
+            )}
+          </section>
         </div>
-
-        <button
-          onClick={handleAddFavorite}
-          className="w-full sm:w-auto bg-[#8B5E3C] text-white px-7 py-3 rounded-full font-semibold hover:bg-[#6F4E37] transition duration-200"
-        >
-          ♡ Simpan ke Favorit
-        </button>
       </div>
-
     </div>
   );
 }

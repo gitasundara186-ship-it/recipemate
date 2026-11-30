@@ -1,192 +1,222 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import apiClient from "../../utils/apiClient";
 
 export default function GenerateRecipe() {
-  const [ingredients, setIngredients] = useState("");
-  const [recipe, setRecipe] = useState(null);
+  const [message, setMessage] = useState("");
+  const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const handleGenerate = async () => {
-    if (!ingredients.trim()) {
-      setError("Masukkan bahan makanan terlebih dahulu.");
-      return;
-    }
+  const bottomRef = useRef(null);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, loading]);
+
+  const handleSend = async (e) => {
+    e.preventDefault();
+
+    if (!message.trim() || loading) return;
+
+    const userMessage = message.trim();
+
+    const history = messages.map((item) => ({
+      role: item.role,
+      content: item.content,
+    }));
+
+    setMessages((prev) => [
+      ...prev,
+      { role: "user", content: userMessage },
+    ]);
+
+    setMessage("");
+    setLoading(true);
+    setError("");
 
     try {
-      setLoading(true);
-      setError("");
-      setRecipe(null);
-
       const response = await apiClient.post("/generate-recipe", {
-        ingredients: ingredients,
+        message: userMessage,
+        history,
       });
 
-      setRecipe(response.data.data);
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          content: response.data.data.reply,
+        },
+      ]);
     } catch (err) {
       setError(
         err.response?.data?.message ||
-        "Gagal membuat resep. Silakan coba lagi."
+          "Gagal menghubungi AI. Silakan coba lagi."
       );
     } finally {
       setLoading(false);
     }
   };
 
+  const handleNewChat = () => {
+    setMessages([]);
+    setMessage("");
+    setError("");
+  };
+
   return (
-    <div className="max-w-5xl mx-auto px-6 md:px-10 py-12">
-      <div className="text-center mb-10">
-        <p className="text-sm font-semibold tracking-widest uppercase text-[#A07856] mb-3">
-          AI Recipe Generator
-        </p>
+    <div className="min-h-screen bg-[#F5EFE6] px-4 py-8 md:px-8">
+      <div className="max-w-4xl mx-auto">
 
-        <h1 className="text-3xl md:text-4xl font-bold text-[#4B3621] mb-4">
-          Create Your Own Recipe
-        </h1>
+        <div className="text-center mb-8">
+          <div className="inline-flex items-center gap-2 bg-[#E8D8C3] text-[#8B5E3C] px-4 py-2 rounded-full text-sm font-semibold mb-4">
+            ✨ Your Personal Cooking Assistant
+          </div>
 
-        <p className="text-[#796653] max-w-2xl mx-auto leading-relaxed">
-          Masukkan bahan makanan yang tersedia di dapurmu.
-          AI akan membantu membuatkan resep yang bisa kamu coba.
-        </p>
-      </div>
+          <h1 className="text-3xl md:text-4xl font-bold text-[#4B3621] mb-3">
+            Ask RecipeMate AI
+          </h1>
 
-      <div className="bg-white/70 border border-[#E8D8C3] rounded-2xl p-6 md:p-8 shadow-sm">
-        <label className="block font-semibold text-[#4B3621] mb-3">
-          Bahan Makanan yang Tersedia
-        </label>
-
-        <textarea
-          value={ingredients}
-          onChange={(e) => setIngredients(e.target.value)}
-          placeholder="Contoh: telur, nasi, ayam, bawang putih, kecap manis..."
-          className="w-full border border-[#D8C3AA] rounded-xl p-4 text-[#4B3621] bg-[#FAF7F2] focus:outline-none focus:ring-2 focus:ring-[#A07856] resize-none"
-          rows="4"
-        />
-
-        <p className="text-sm text-[#A07856] mt-2 mb-5">
-          Pisahkan setiap bahan menggunakan tanda koma.
-        </p>
-
-        <button
-          onClick={handleGenerate}
-          disabled={loading}
-          className="w-full sm:w-auto bg-[#8B5E3C] text-white px-8 py-3 rounded-full font-semibold hover:bg-[#6F4E37] transition duration-200 disabled:opacity-50"
-        >
-          {loading ? "Sedang Membuat Resep..." : "✨ Generate Resep"}
-        </button>
-
-        {error && (
-          <p className="text-red-600 mt-4 text-sm">
-            {error}
-          </p>
-        )}
-      </div>
-
-      {loading && (
-        <div className="text-center py-12">
-          <p className="text-[#8B5E3C] font-medium">
-            AI sedang meracik resep untukmu...
-          </p>
-          <p className="text-sm text-[#796653] mt-2">
-            Mohon tunggu sebentar.
+          <p className="text-[#796653] max-w-2xl mx-auto">
+            Ceritakan bahan makanan yang kamu punya atau tanyakan apa saja
+            seputar resep dan memasak. Aku siap membantu!
           </p>
         </div>
-      )}
 
-      {recipe && (
-        <div className="mt-10">
-          <div className="bg-[#E8D8C3] rounded-2xl p-6 md:p-8 mb-8">
-            <p className="text-sm font-semibold tracking-widest uppercase text-[#8B5E3C] mb-3">
-              Your AI Generated Recipe
-            </p>
+        <div className="bg-white rounded-2xl border border-[#E8D8C3] shadow-sm overflow-hidden">
 
-            <h2 className="text-2xl md:text-3xl font-bold text-[#4B3621] mb-4">
-              {recipe.title}
-            </h2>
-
-            <p className="text-[#796653] leading-relaxed">
-              {recipe.description}
-            </p>
-
-            <div className="flex flex-wrap gap-4 mt-6">
-              <div className="bg-white/70 rounded-xl px-5 py-3">
-                <p className="text-xs text-[#796653]">Waktu Memasak</p>
-                <p className="font-bold text-[#4B3621]">
-                  {recipe.cooking_time} Menit
-                </p>
+          <div className="flex items-center justify-between px-5 py-4 border-b border-[#E8D8C3]">
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-full bg-[#E8D8C3] flex items-center justify-center text-xl">
+                👩‍🍳
               </div>
 
-              <div className="bg-white/70 rounded-xl px-5 py-3">
-                <p className="text-xs text-[#796653]">Jumlah Porsi</p>
-                <p className="font-bold text-[#4B3621]">
-                  {recipe.servings} Orang
+              <div>
+                <h2 className="font-bold text-[#4B3621]">
+                  RecipeMate AI
+                </h2>
+                <p className="text-xs text-green-600">
+                  Your cooking assistant
                 </p>
               </div>
             </div>
-          </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <section className="bg-white/70 border border-[#E8D8C3] rounded-2xl p-6 md:p-8">
-              <p className="text-sm font-semibold tracking-widest uppercase text-[#A07856] mb-2">
-                Prepare First
-              </p>
-
-              <h3 className="text-xl font-bold text-[#4B3621] mb-5">
-                Bahan-bahan
-              </h3>
-
-              <ul className="space-y-3">
-                {recipe.ingredients.map((item, index) => (
-                  <li
-                    key={index}
-                    className="flex gap-3 text-[#796653] leading-relaxed"
-                  >
-                    <span className="text-[#8B5E3C]">•</span>
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </section>
-
-            <section className="bg-white/70 border border-[#E8D8C3] rounded-2xl p-6 md:p-8">
-              <p className="text-sm font-semibold tracking-widest uppercase text-[#A07856] mb-2">
-                Let's Start Cooking
-              </p>
-
-              <h3 className="text-xl font-bold text-[#4B3621] mb-5">
-                Cara Membuat
-              </h3>
-
-              <ol className="space-y-4">
-                {recipe.instructions.map((step, index) => (
-                  <li key={index} className="flex gap-3">
-                    <span className="flex-shrink-0 w-7 h-7 rounded-full bg-[#E8D8C3] text-[#8B5E3C] flex items-center justify-center text-sm font-bold">
-                      {index + 1}
-                    </span>
-
-                    <p className="text-[#796653] leading-relaxed">
-                      {step}
-                    </p>
-                  </li>
-                ))}
-              </ol>
-            </section>
-          </div>
-
-          <div className="text-center mt-8">
             <button
-              onClick={() => {
-                setRecipe(null);
-                setIngredients("");
-                setError("");
-              }}
-              className="border border-[#8B5E3C] text-[#8B5E3C] px-7 py-3 rounded-full font-semibold hover:bg-[#E8D8C3] transition"
+              onClick={handleNewChat}
+              disabled={loading}
+              className="text-sm text-[#8B5E3C] font-semibold hover:text-[#4B3621] disabled:opacity-50"
             >
-              Buat Resep Baru
+              + New Chat
             </button>
           </div>
+
+          <div className="h-[480px] overflow-y-auto p-5 md:p-7 space-y-5 bg-[#FAF7F2]">
+
+            {messages.length === 0 && (
+              <div className="flex flex-col items-center justify-center text-center h-full">
+                <div className="text-5xl mb-5">🍳</div>
+
+                <h3 className="text-xl font-bold text-[#4B3621] mb-2">
+                  What are we cooking today?
+                </h3>
+
+                <p className="text-sm text-[#796653] max-w-sm mb-6">
+                  Mulai percakapan dengan memberi tahu bahan makanan
+                  yang tersedia di dapurmu.
+                </p>
+
+                <div className="flex flex-wrap justify-center gap-2">
+                  {[
+                    "Aku punya telur dan nasi",
+                    "Resep ayam yang mudah",
+                    "Menu sarapan sederhana",
+                  ].map((suggestion) => (
+                    <button
+                      key={suggestion}
+                      onClick={() => setMessage(suggestion)}
+                      className="bg-white border border-[#E8D8C3] text-[#8B5E3C] px-4 py-2 rounded-full text-sm hover:bg-[#E8D8C3] transition"
+                    >
+                      {suggestion}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {messages.map((item, index) => (
+              <div
+                key={index}
+                className={`flex ${
+                  item.role === "user" ? "justify-end" : "justify-start"
+                }`}
+              >
+                <div
+                  className={`max-w-[90%] md:max-w-[80%] rounded-2xl px-4 py-3 ${
+                    item.role === "user"
+                      ? "bg-[#8B5E3C] text-white rounded-br-sm"
+                      : "bg-white border border-[#E8D8C3] text-[#4B3621] rounded-bl-sm"
+                  }`}
+                >
+                  <p className="text-xs font-semibold mb-2 opacity-70">
+                    {item.role === "user" ? "You" : "RecipeMate AI"}
+                  </p>
+
+                  <div className="text-sm leading-relaxed whitespace-pre-wrap break-words">
+                    {item.content}
+                  </div>
+                </div>
+              </div>
+            ))}
+
+            {loading && (
+              <div className="flex justify-start">
+                <div className="bg-white border border-[#E8D8C3] rounded-2xl rounded-bl-sm px-4 py-3">
+                  <p className="text-sm text-[#8B5E3C] animate-pulse">
+                    RecipeMate AI sedang berpikir...
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {error && (
+              <p className="text-sm text-red-600 text-center">
+                {error}
+              </p>
+            )}
+
+            <div ref={bottomRef} />
+          </div>
+
+          <form onSubmit={handleSend} className="p-4 border-t border-[#E8D8C3]">
+            <div className="flex items-end gap-3 bg-[#FAF7F2] border border-[#D8C3AA] rounded-2xl p-2">
+              <textarea
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSend(e);
+                  }
+                }}
+                placeholder="Tanyakan resep atau bahan makanan yang kamu punya..."
+                rows={2}
+                className="flex-1 bg-transparent resize-none outline-none text-sm text-[#4B3621] p-2"
+              />
+
+              <button
+                type="submit"
+                disabled={loading || !message.trim()}
+                className="bg-[#8B5E3C] text-white w-11 h-11 rounded-xl hover:bg-[#6F4E37] transition disabled:opacity-40 flex items-center justify-center"
+              >
+                ➤
+              </button>
+            </div>
+
+            <p className="text-xs text-[#A07856] mt-2 text-center">
+              RecipeMate AI can make mistakes. Always check cooking instructions.
+            </p>
+          </form>
         </div>
-      )}
+      </div>
     </div>
   );
 }

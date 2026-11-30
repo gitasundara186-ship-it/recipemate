@@ -21,20 +21,20 @@ export default function MainLayout() {
         />
       </main>
 
-      <footer className="bg-[#E8D8C3] text-[#4B3621] px-6 py-8 mt-16">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between gap-4">
-          <div>
-            <h2 className="text-xl font-bold">RecipeMate.</h2>
-            <p className="text-sm mt-2 text-[#796653]">
-              Discover recipes, create delicious moments.
+    <footer className="bg-[#E8D8C3] text-[#4B3621] px-6 py-4 mt-8">
+        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-2">
+            <div className="text-center sm:text-left">
+            <h2 className="text-lg font-bold">RecipeMate.</h2>
+            <p className="text-xs mt-1 text-[#796653]">
+                Discover recipes, create delicious moments.
             </p>
-          </div>
+            </div>
 
-          <p className="text-sm text-[#796653] self-end">
+            <p className="text-xs text-[#796653]">
             © 2026 RecipeMate. All rights reserved.
-          </p>
+            </p>
         </div>
-      </footer>
+    </footer>
     </div>
   );
 }

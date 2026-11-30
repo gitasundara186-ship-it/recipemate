@@ -7,6 +7,7 @@ import { Toaster } from "react-hot-toast";
 import "./index.css";
 import App from "./App.jsx";
 import { RecipeProvider } from "./utils/RecipeContext";
+import { AuthProvider } from "./contexts/AuthContext";
 
 const queryClient = new QueryClient();
 
@@ -14,10 +15,12 @@ createRoot(document.getElementById("root")).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <RecipeProvider>
-          <App />
-          <Toaster position="top-right" />
-        </RecipeProvider>
+        <AuthProvider>
+          <RecipeProvider>
+            <App />
+            <Toaster position="top-right" />
+          </RecipeProvider>
+        </AuthProvider>
       </BrowserRouter>
     </QueryClientProvider>
   </StrictMode>

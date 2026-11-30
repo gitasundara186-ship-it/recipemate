@@ -7,42 +7,51 @@ use Illuminate\Http\Request;
 
 class FavoriteController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $favorites = Favorite::where('user_id', 1)
-        ->with('recipe.category', 'recipe.ingredientsList')
-        ->get();
-        
+        $favorites = $request->user()
+            ->favorites()
+            ->with('recipe.category', 'recipe.ingredientsList')
+            ->get();
+
         return response()->json([
-        'success' => true,
-        'data' => $favorites,
+            'success' => true,
+            'data' => $favorites,
         ]);
     }
 
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'user_id' => 'required|exists:users,id',
             'recipe_id' => 'required|exists:recipes,id',
         ]);
 
-        $favorite = Favorite::firstOrCreate($validated);
+        $favorite = $request->user()
+            ->favorites()
+            ->firstOrCreate([
+                'recipe_id' => $validated['recipe_id'],
+            ]);
+
+        $favorite->load('recipe.category');
 
         return response()->json([
             'success' => true,
-            'message' => 'Resep berhasil ditambahkan ke favorit',
+            'message' => 'Resep berhasil ditambahkan ke favorit.',
             'data' => $favorite,
         ], 201);
     }
 
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
-        $favorite = Favorite::findOrFail($id);
+        $favorite = $request->user()
+            ->favorites()
+            ->findOrFail($id);
+
         $favorite->delete();
 
         return response()->json([
             'success' => true,
-            'message' => 'Resep berhasil dihapus dari favorit',
+            'message' => 'Resep berhasil dihapus dari favorit.',
         ]);
     }
 }

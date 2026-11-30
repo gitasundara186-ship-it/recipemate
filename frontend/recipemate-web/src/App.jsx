@@ -6,6 +6,9 @@ import RecipeDetail from "./pages/frontpages/RecipeDetail";
 import Favorites from "./pages/frontpages/Favorites";
 import GenerateRecipe from "./pages/frontpages/GenerateRecipe";
 
+import Login from "./pages/auth/Login";
+import Register from "./pages/auth/Register";
+
 import AdminDashboard from "./pages/adminpages/AdminDashboard";
 import RecipeForm from "./pages/adminpages/RecipeForm";
 import RecipeEdit from "./pages/adminpages/RecipeEdit";
@@ -13,6 +16,10 @@ import RecipeEdit from "./pages/adminpages/RecipeEdit";
 export default function App() {
   return (
     <Routes>
+      {/* Halaman Autentikasi */}
+      <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
+
       {/* Halaman Pengguna */}
       <Route path="/" element={<MainLayout />}>
         <Route index element={<Dashboard />} />

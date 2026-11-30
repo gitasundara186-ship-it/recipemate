@@ -1,5 +1,10 @@
-import { Link, useOutletContext } from "react-router-dom";
+import { Link, useNavigate, useOutletContext } from "react-router-dom";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import toast from "react-hot-toast";
+
 import { useRecipes } from "../../utils/RecipeContext";
+import { useAuth } from "../../contexts/AuthContext";
+import apiClient from "../../utils/apiClient";
 
 export default function Dashboard() {
   const {
@@ -10,13 +15,96 @@ export default function Dashboard() {
   } = useOutletContext();
 
   const { recipes, isLoading, error } = useRecipes();
+  const { user, isAuthenticated } = useAuth();
+
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
+  // Mengambil daftar favorit dari database
+  const {
+    data: favorites = [],
+    isLoading: favoritesLoading,
+  } = useQuery({
+    queryKey: ["favorites", user?.id],
+    queryFn: async () => {
+      const response = await apiClient.get("/favorites");
+      return response.data.data;
+    },
+    enabled: isAuthenticated,
+  });
+
+  // Menambahkan atau menghapus favorit
+  const toggleFavorite = useMutation({
+    mutationFn: async (recipe) => {
+      const existingFavorite = favorites.find(
+        (favorite) => favorite.recipe_id === recipe.id
+      );
+
+      if (existingFavorite) {
+        await apiClient.delete(`/favorites/${existingFavorite.id}`);
+        return "removed";
+      }
+
+      await apiClient.post("/favorites", {
+        recipe_id: recipe.id,
+      });
+
+      return "added";
+    },
+
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: ["favorites"] });
+
+      if (result === "added") {
+        toast.success("Resep berhasil ditambahkan ke favorit!");
+      } else {
+        toast.success("Resep dihapus dari favorit.");
+      }
+    },
+
+    onError: (error) => {
+      toast.error(
+        error.response?.data?.message || "Gagal memperbarui favorit."
+      );
+    },
+  });
+
+  const scrollToRecipes = () => {
+    const scroll = () => {
+      document.getElementById("recipes")?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    };
+
+    if (window.location.pathname !== "/") {
+      navigate("/");
+      setTimeout(scroll, 300);
+    } else {
+      scroll();
+    }
+  };
+
+  const handleFavoriteClick = (recipe) => {
+    if (!isAuthenticated) {
+      toast.error("Silakan login terlebih dahulu untuk menyimpan favorit.");
+      navigate("/login");
+      return;
+    }
+
+    toggleFavorite.mutate(recipe);
+  };
+
+  const categories = [
+    { name: "All", value: "" },
+    { name: "Breakfast", value: "Breakfast" },
+    { name: "Lunch", value: "Lunch" },
+    { name: "Dinner", value: "Dinner" },
+    { name: "Dessert", value: "Dessert" },
+  ];
 
   if (isLoading) {
-    return (
-      <p className="p-8 text-[#6F4E37]">
-        Memuat resep...
-      </p>
-    );
+    return <p className="p-8 text-[#6F4E37]">Memuat resep...</p>;
   }
 
   if (error) {
@@ -41,19 +129,18 @@ export default function Dashboard() {
     return matchesSearch && matchesCategory;
   });
 
-  const categories = [
-    { name: "Breakfast", icon: "🍳" },
-    { name: "Lunch", icon: "🍛" },
-    { name: "Dinner", icon: "🍲" },
-    { name: "Dessert", icon: "🍰" },
-  ];
-
   return (
     <div className="max-w-6xl mx-auto px-6 md:px-10">
 
       {/* HERO SECTION */}
-      <section className="grid md:grid-cols-2 items-center gap-8 py-12 md:py-20">
+      <section className="grid md:grid-cols-2 items-center gap-8 pt-8 md:pt-10 pb-6 md:pb-10">
         <div>
+          {user && (
+            <p className="text-xl md:text-2xl font-semibold text-[#8B5E3C] mb-3">
+              Halo, {user.name}!
+            </p>
+          )}
+
           <p className="text-[#A07856] font-semibold tracking-[0.25em] text-sm mb-5">
             COOK SOMETHING DELICIOUS
           </p>
@@ -70,12 +157,28 @@ export default function Dashboard() {
             yang bisa kamu buat sendiri di rumah.
           </p>
 
-          <Link
-            to="/generate"
-            className="inline-block bg-[#6F4E37] text-white px-7 py-3 rounded-full mt-7 hover:bg-[#4B3621] transition"
-          >
-            Explore Recipes
-          </Link>
+          <div className="flex flex-wrap gap-3 mt-7">
+            <button
+              type="button"
+              onClick={scrollToRecipes}
+              className="inline-flex items-center justify-center bg-[#6F4E37] text-white px-7 py-3 rounded-full hover:bg-[#4B3621] transition"
+            >
+              Browse Recipes
+            </button>
+
+            <Link
+              to="/generate"
+              className="inline-flex items-center justify-center gap-2 border border-[#8B5E3C] text-[#8B5E3C] px-7 py-3 rounded-full hover:bg-[#E8D8C3] transition"
+            >
+              <span>💬</span>
+              Chat with RecipeMate AI
+            </Link>
+          </div>
+
+          <p className="text-sm text-[#796653] mt-4 max-w-md">
+            Ask AI about your ingredients, discover new recipes,
+            and get cooking tips through conversation!
+          </p>
         </div>
 
         <div className="h-[280px] md:h-[400px] overflow-hidden rounded-3xl">
@@ -87,8 +190,8 @@ export default function Dashboard() {
         </div>
       </section>
 
-      {/* WHY CHOOSE RECIPemate */}
-      <section className="py-14">
+      {/* WHY CHOOSE RECIPEMATE */}
+      <section className="py-8 md:py-10">
         <div className="text-center mb-10">
           <p className="text-[#A07856] font-semibold tracking-widest text-sm">
             WHY RECIPEMATE
@@ -104,7 +207,6 @@ export default function Dashboard() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-7">
-
           <div className="bg-white border border-[#E8D8C3] rounded-xl overflow-hidden text-center shadow-sm hover:shadow-md transition">
             <img
               src="https://images.unsplash.com/photo-1547592180-85f173990554?w=600"
@@ -158,61 +260,11 @@ export default function Dashboard() {
               </p>
             </div>
           </div>
-
-        </div>
-      </section>
-
-      {/* EXPLORE BY CATEGORY */}
-      <section className="py-14">
-        <div className="text-center mb-10">
-          <p className="text-[#A07856] font-semibold tracking-widest text-sm">
-            FIND YOUR FAVORITE
-          </p>
-
-          <h2 className="text-3xl font-bold text-[#4B3621] mt-2">
-            Explore by Category
-          </h2>
-
-          <p className="text-[#796653] mt-3">
-            Pilih kategori dan temukan hidangan favoritmu.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-5">
-          {categories.map((category) => (
-            <button
-              key={category.name}
-              onClick={() => setSelectedCategory(category.name)}
-              className={`border rounded-2xl p-7 text-center transition duration-300 hover:-translate-y-1 ${
-                selectedCategory === category.name
-                  ? "bg-[#6F4E37] border-[#6F4E37] text-white"
-                  : "bg-white border-[#E8D8C3] text-[#4B3621] hover:bg-[#E8D8C3]"
-              }`}
-            >
-              <span className="text-5xl block mb-4">
-                {category.icon}
-              </span>
-
-              <span className="font-bold">
-                {category.name}
-              </span>
-            </button>
-          ))}
-        </div>
-
-        <div className="text-center mt-6">
-          <button
-            onClick={() => setSelectedCategory("")}
-            className="text-[#8B5E3C] underline hover:text-[#4B3621]"
-          >
-            Lihat Semua Kategori
-          </button>
         </div>
       </section>
 
       {/* OUR RECIPES */}
-      <section id="recipes" className="py-14">
-
+      <section id="recipes" className="py-8 md:py-10 scroll-mt-6">
         <div className="text-center mb-8">
           <p className="text-[#A07856] tracking-widest text-sm font-semibold">
             DISCOVER SOMETHING DELICIOUS
@@ -223,82 +275,146 @@ export default function Dashboard() {
           </h2>
 
           <p className="text-[#796653] mt-2">
-            Temukan resep favoritmu di sini.
+            Temukan inspirasi masakan yang sesuai dengan seleramu.
           </p>
         </div>
 
-        {/* SEARCH AND CATEGORY */}
-        <div className="flex flex-col sm:flex-row gap-3 mb-8">
+        {/* SEARCH BAR */}
+        <div className="relative mb-6 max-w-3xl mx-auto">
+          <span className="absolute left-5 top-1/2 -translate-y-1/2 text-[#8B5E3C] text-xl">
+            🔍
+          </span>
+
           <input
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Cari resep..."
-            className="flex-1 bg-white border border-[#E8D8C3] rounded-full px-5 py-3 outline-none focus:ring-2 focus:ring-[#A07856]"
+            placeholder="Search for recipes..."
+            className="w-full bg-white border border-[#E8D8C3] rounded-full pl-14 pr-6 py-4 text-[#4B3621] outline-none focus:ring-2 focus:ring-[#A07856] shadow-sm"
           />
-
-          <select
-            value={selectedCategory}
-            onChange={(e) => setSelectedCategory(e.target.value)}
-            className="bg-white border border-[#E8D8C3] rounded-full px-5 py-3 text-[#6F4E37] outline-none"
-          >
-            <option value="">Semua Kategori</option>
-            {categories.map((category) => (
-              <option key={category.name} value={category.name}>
-                {category.name}
-              </option>
-            ))}
-          </select>
         </div>
 
-        <p className="text-sm text-[#796653] mb-5">
-          {filteredRecipes.length} resep ditemukan
-        </p>
+        {/* CATEGORY FILTER */}
+        <div className="flex flex-wrap justify-center gap-3 mb-10">
+          {categories.map((category) => (
+            <button
+              key={category.name}
+              onClick={() => setSelectedCategory(category.value)}
+              className={`px-6 py-2.5 rounded-full font-medium text-sm transition duration-200 ${
+                selectedCategory === category.value
+                  ? "bg-[#6F4E37] text-white shadow-sm"
+                  : "bg-white border border-[#E8D8C3] text-[#6F4E37] hover:bg-[#E8D8C3]"
+              }`}
+            >
+              {category.name}
+            </button>
+          ))}
+        </div>
+
+        {/* RECIPE COUNT */}
+        <div className="mb-5">
+          <p className="text-sm text-[#796653]">
+            {filteredRecipes.length} recipes found
+          </p>
+        </div>
 
         {/* RECIPE CARDS */}
         {filteredRecipes.length === 0 ? (
           <div className="bg-[#E8D8C3] rounded-2xl p-10 text-center">
-            <p className="text-[#6F4E37]">
-              Resep tidak ditemukan.
+            <span className="text-5xl block mb-4">🍽️</span>
+
+            <h3 className="text-xl font-bold text-[#4B3621]">
+              No Recipes Found
+            </h3>
+
+            <p className="text-[#6F4E37] mt-2">
+              Coba gunakan kata kunci atau kategori lainnya.
             </p>
+
+            <button
+              onClick={() => {
+                setSearchTerm("");
+                setSelectedCategory("");
+              }}
+              className="mt-5 bg-[#6F4E37] text-white px-6 py-2.5 rounded-full hover:bg-[#4B3621] transition"
+            >
+              Clear Filters
+            </button>
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredRecipes.map((recipe) => (
-              <div
-                key={recipe.id}
-                className="bg-white rounded-2xl overflow-hidden shadow-sm border border-[#E8D8C3] hover:shadow-lg transition"
-              >
-                <div className="h-40 bg-[#E8D8C3] flex items-center justify-center">
-                  <span className="text-6xl">🍽️</span>
+            {filteredRecipes.map((recipe) => {
+              const favorite = favorites.find(
+                (item) => item.recipe_id === recipe.id
+              );
+
+              const isFavorite = !!favorite;
+
+              return (
+                <div
+                  key={recipe.id}
+                  className="bg-white rounded-2xl overflow-hidden shadow-sm border border-[#E8D8C3] hover:shadow-lg transition"
+                >
+                  <div className="h-48 bg-[#E8D8C3] flex items-center justify-center relative">
+                    <span className="text-6xl">🍽️</span>
+
+                    <button
+                      type="button"
+                      onClick={() => handleFavoriteClick(recipe)}
+                      disabled={
+                        toggleFavorite.isPending ||
+                        (isAuthenticated && favoritesLoading)
+                      }
+                      aria-label={
+                        isFavorite
+                          ? "Hapus dari favorit"
+                          : "Tambahkan ke favorit"
+                      }
+                      className="absolute top-3 right-3 w-10 h-10 rounded-full bg-white shadow-md flex items-center justify-center hover:scale-110 transition disabled:opacity-50"
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 24 24"
+                        fill={isFavorite ? "#C65D57" : "none"}
+                        stroke={isFavorite ? "#C65D57" : "#8B5E3C"}
+                        strokeWidth="2"
+                        className="w-5 h-5"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78Z"
+                        />
+                      </svg>
+                    </button>
+                  </div>
+
+                  <div className="p-5">
+                    <p className="text-xs font-semibold text-[#8B5E3C] mb-2 uppercase tracking-wide">
+                      {recipe.category?.name || "Tanpa kategori"}
+                    </p>
+
+                    <h3 className="text-xl font-bold text-[#4B3621]">
+                      {recipe.title}
+                    </h3>
+
+                    <p className="text-sm text-[#796653] mt-2 line-clamp-3">
+                      {recipe.description || "Tidak ada deskripsi."}
+                    </p>
+
+                    <Link
+                      to={`/recipe/${recipe.id}`}
+                      className="block text-center bg-[#6F4E37] text-white rounded-full py-2.5 mt-5 hover:bg-[#4B3621] transition"
+                    >
+                      View Recipe
+                    </Link>
+                  </div>
                 </div>
-
-                <div className="p-5">
-                  <p className="text-xs font-semibold text-[#8B5E3C] mb-2">
-                    {recipe.category?.name || "Tanpa kategori"}
-                  </p>
-
-                  <h3 className="text-xl font-bold text-[#4B3621]">
-                    {recipe.title}
-                  </h3>
-
-                  <p className="text-sm text-[#796653] mt-2">
-                    {recipe.description || "Tidak ada deskripsi."}
-                  </p>
-
-                  <Link
-                    to={`/recipe/${recipe.id}`}
-                    className="block text-center bg-[#6F4E37] text-white rounded-full py-2.5 mt-5 hover:bg-[#4B3621] transition"
-                  >
-                    View Recipe
-                  </Link>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>
-
     </div>
   );
 }
