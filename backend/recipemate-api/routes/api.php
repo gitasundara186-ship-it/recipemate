@@ -1,6 +1,8 @@
 <?php
 
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route;
+use App\Models\User;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\RecipeController;
 use App\Http\Controllers\IngredientController;
@@ -13,6 +15,7 @@ Route::post('/login', [AuthController::class, 'login']);
 
 Route::get('/categories', [CategoryController::class, 'index']);
 Route::post('/categories', [CategoryController::class, 'store']);
+Route::delete('/categories/{id}', [CategoryController::class, 'destroy']);
 
 Route::get('/recipes', [RecipeController::class, 'index']);
 Route::post('/recipes', [RecipeController::class, 'store']);
@@ -25,6 +28,29 @@ Route::post('/ingredients', [IngredientController::class, 'store']);
 Route::delete('/ingredients/{id}', [IngredientController::class, 'destroy']);
 
 Route::post('/generate-recipe', [GenerateRecipeController::class, 'generate']);
+
+// Route Admin (Data Pengguna & Riwayat AI)
+Route::get('/users', function () {
+    return response()->json([
+        'success' => true,
+        'data' => User::latest()->get(),
+    ]);
+});
+
+Route::delete('/users/{id}', function ($id) {
+    User::findOrFail($id)->delete();
+    return response()->json([
+        'success' => true,
+        'message' => 'Pengguna berhasil dihapus',
+    ]);
+});
+
+Route::get('/ai-histories', function () {
+    return response()->json([
+        'success' => true,
+        'data' => Cache::get('ai_chat_logs', []),
+    ]);
+});
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);

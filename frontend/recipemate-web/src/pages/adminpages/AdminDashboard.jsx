@@ -1,159 +1,137 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import apiClient from "../../utils/apiClient";
-import toast from "react-hot-toast";
 
 export default function AdminDashboard() {
-  const queryClient = useQueryClient();
-
-  const { data: recipes = [], isLoading } = useQuery({
-    queryKey: ["admin-recipes"],
-    queryFn: async () => {
-      const response = await apiClient.get("/recipes");
-      return response.data.data.data;
-    },
+  const [stats, setStats] = useState({
+    recipes: "—",
+    categories: "—",
+    ingredients: "—",
+    users: "—",
   });
 
-  const { data: categories = [] } = useQuery({
-    queryKey: ["categories"],
-    queryFn: async () => {
-      const response = await apiClient.get("/categories");
-      return response.data.data;
-    },
-  });
+  useEffect(() => {
+    const fetchStats = async () => {
+      try {
+        const [recRes, catRes, ingRes, usrRes] = await Promise.all([
+          apiClient.get("/recipes"),
+          apiClient.get("/categories"),
+          apiClient.get("/ingredients"),
+          apiClient.get("/users"),
+        ]);
+        setStats({
+          recipes: recRes.data.data?.total ?? recRes.data.data?.length ?? 0,
+          categories: catRes.data.data?.length ?? 0,
+          ingredients: ingRes.data.data?.length ?? 0,
+          users: usrRes.data.data?.length ?? 0,
+        });
+      } catch (err) {
+        console.error(err);
+      }
+    };
+    fetchStats();
+  }, []);
 
-  const deleteRecipe = useMutation({
-    mutationFn: async (id) => {
-      await apiClient.delete(`/recipes/${id}`);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["admin-recipes"] });
-      queryClient.invalidateQueries({ queryKey: ["recipes"] });
-      toast.success("Resep berhasil dihapus!");
-    },
-    onError: () => {
-      toast.error("Gagal menghapus resep.");
-    },
-  });
+  const statCards = [
+    { label: "Total Resep", value: stats.recipes, desc: "Resep yang tersedia" },
+    { label: "Kategori", value: stats.categories, desc: "Kategori resep" },
+    { label: "Bahan", value: stats.ingredients, desc: "Data bahan makanan" },
+    { label: "Pengguna", value: stats.users, desc: "Pengguna terdaftar" },
+  ];
 
-  const handleDelete = (id) => {
-    if (window.confirm("Apakah kamu yakin ingin menghapus resep ini?")) {
-      deleteRecipe.mutate(id);
-    }
-  };
+  const menus = [
+    {
+      title: "Kelola Resep",
+      desc: "Tambah, edit, dan hapus data resep beserta foto masakan.",
+      link: "/admin/recipes",
+    },
+    {
+      title: "Kelola Kategori",
+      desc: "Atur kategori resep yang tersedia di katalog.",
+      link: "/admin/categories",
+    },
+    {
+      title: "Kelola Bahan",
+      desc: "Kelola daftar master bahan makanan.",
+      link: "/admin/ingredients",
+    },
+    {
+      title: "Data Pengguna",
+      desc: "Lihat dan kelola akun pengguna terdaftar.",
+      link: "/admin/users",
+    },
+    {
+      title: "Riwayat AI",
+      desc: "Pantau aktivitas penggunaan fitur Generate Recipe.",
+      link: "/admin/riwayat-ai",
+    },
+  ];
 
   return (
-    <div className="flex min-h-screen bg-gray-100">
-      <aside className="w-64 bg-orange-700 text-white p-6">
-        <h1 className="text-2xl font-bold mb-10">RecipeMate</h1>
+    <div className="max-w-6xl mx-auto">
+      {/* Header Atas Senada Frontpage */}
+      <div className="flex flex-wrap justify-between items-center mb-8 gap-4">
+        <div>
+          <p className="text-xs uppercase tracking-widest text-[#8C6D53] font-semibold">
+            ADMIN OVERVIEW
+          </p>
+          <h1 className="text-3xl font-bold text-[#4A3520] mt-1">
+            Dashboard Pengelola
+          </h1>
+        </div>
+        <Link
+          to="/admin/recipes/create"
+          className="bg-[#6B4E31] hover:bg-[#4A3520] text-white text-sm font-medium px-6 py-3 rounded-full shadow-xs transition"
+        >
+          + Tambah Resep Baru
+        </Link>
+      </div>
 
-        <nav className="space-y-4">
-          <Link to="/admin/dashboard" className="block bg-orange-600 p-3 rounded-lg">
-            Dashboard
-          </Link>
-          <Link to="/admin/recipes/create" className="block p-3 hover:bg-orange-600 rounded-lg">
-            Tambah Resep
-          </Link>
-          <Link to="/" className="block p-3 hover:bg-orange-600 rounded-lg">
-            Kembali ke Website
-          </Link>
-        </nav>
-      </aside>
-
-      <main className="flex-1 p-8">
-        <div className="flex justify-between items-center mb-8">
-          <div>
-            <h2 className="text-3xl font-bold">Dashboard Admin</h2>
-            <p className="text-gray-500 mt-1">Kelola data resep RecipeMate</p>
-          </div>
-
-          <Link
-            to="/admin/recipes/create"
-            className="bg-orange-600 text-white px-5 py-3 rounded-lg hover:bg-orange-700"
+      {/* 4 Kartu Statistik dengan Aksen Atas */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-10">
+        {statCards.map((item) => (
+          <div
+            key={item.label}
+            className="bg-white border border-[#E6DDD0] border-t-4 border-t-[#6B4E31] rounded-2xl p-6 shadow-xs"
           >
-            + Tambah Resep
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-          <div className="bg-white p-6 rounded-xl shadow">
-            <p className="text-gray-500">Total Resep</p>
-            <h3 className="text-3xl font-bold mt-2">
-              {recipes.length}
-            </h3>
+            <p className="text-sm font-medium text-[#7D6B5D] mb-2">
+              {item.label}
+            </p>
+            <p className="text-3xl font-bold text-[#4A3520] mb-1">
+              {item.value}
+            </p>
+            <p className="text-xs text-[#9C8B7D]">{item.desc}</p>
           </div>
+        ))}
+      </div>
 
-          <div className="bg-white p-6 rounded-xl shadow">
-            <p className="text-gray-500">Total Kategori</p>
-            <h3 className="text-3xl font-bold mt-2">
-              {categories.length}
-            </h3>
-          </div>
-        </div>
+      {/* Menu Pengelolaan */}
+      <div className="mb-5">
+        <h2 className="text-xl font-bold text-[#4A3520]">Menu Pengelolaan</h2>
+        <p className="text-sm text-[#7D6B5D]">
+          Pilih modul di bawah untuk mengelola data aplikasi RecipeMate.
+        </p>
+      </div>
 
-        <div className="bg-white rounded-xl shadow p-6">
-          <h3 className="text-xl font-bold mb-5">Daftar Resep</h3>
-
-          {isLoading ? (
-            <p>Memuat data resep...</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left">
-                <thead>
-                  <tr className="border-b bg-gray-50">
-                    <th className="p-3">No.</th>
-                    <th className="p-3">Nama Resep</th>
-                    <th className="p-3">Kategori</th>
-                    <th className="p-3">Waktu Memasak</th>
-                    <th className="p-3">Aksi</th>
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {recipes.map((recipe, index) => (
-                    <tr key={recipe.id} className="border-b">
-                      <td className="p-3">{index + 1}</td>
-                      <td className="p-3 font-medium">{recipe.title}</td>
-                      <td className="p-3">
-                        {recipe.category?.name || "-"}
-                      </td>
-                      <td className="p-3">
-                        {recipe.cooking_time
-                          ? `${recipe.cooking_time} menit`
-                          : "-"}
-                      </td>
-                      <td className="p-3">
-                        <div className="flex gap-2">
-                          <Link
-                            to={`/admin/recipes/edit/${recipe.id}`}
-                            className="bg-blue-600 text-white px-3 py-1 rounded"
-                          >
-                            Edit
-                          </Link>
-
-                          <button
-                            onClick={() => handleDelete(recipe.id)}
-                            disabled={deleteRecipe.isPending}
-                            className="bg-red-600 text-white px-3 py-1 rounded"
-                          >
-                            Hapus
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-
-              {recipes.length === 0 && (
-                <p className="text-center text-gray-500 py-6">
-                  Belum ada resep.
-                </p>
-              )}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        {menus.map((menu) => (
+          <Link
+            key={menu.title}
+            to={menu.link}
+            className="group bg-white border border-[#E6DDD0] rounded-2xl p-6 hover:bg-[#FAF6F0] hover:border-[#8C6D53] transition flex flex-col justify-between"
+          >
+            <div>
+              <h3 className="text-base font-bold text-[#4A3520] mb-2">
+                {menu.title}
+              </h3>
+              <p className="text-sm text-[#7D6B5D] mb-6">{menu.desc}</p>
             </div>
-          )}
-        </div>
-      </main>
+            <span className="inline-block w-fit px-4 py-1.5 rounded-full bg-[#F3ECE1] group-hover:bg-[#6B4E31] text-[#4A3520] group-hover:text-white text-xs font-semibold transition">
+              Buka Menu →
+            </span>
+          </Link>
+        ))}
+      </div>
     </div>
   );
 }

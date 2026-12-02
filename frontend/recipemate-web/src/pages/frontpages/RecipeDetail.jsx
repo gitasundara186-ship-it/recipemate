@@ -17,6 +17,13 @@ export default function RecipeDetail() {
     },
   });
 
+  const getImageUrl = (image) => {
+    if (!image) return null;
+    return image.startsWith("http")
+      ? image
+      : `http://127.0.0.1:8000/storage/${image}`;
+  };
+
   const ingredients = (() => {
     if (!recipe) return [];
 
@@ -80,6 +87,8 @@ export default function RecipeDetail() {
     );
   }
 
+  const imageUrl = getImageUrl(recipe.image);
+
   return (
     <div className="max-w-6xl mx-auto px-5 md:px-7 py-6">
       <Link
@@ -96,9 +105,9 @@ export default function RecipeDetail() {
           <div className="w-full max-w-[340px] mx-auto md:mx-0">
             {/* Recipe Image */}
             <div className="aspect-square w-full rounded-2xl bg-[#E8D8C3] flex items-center justify-center overflow-hidden">
-              {recipe.image ? (
+              {imageUrl ? (
                 <img
-                  src={recipe.image}
+                  src={imageUrl}
                   alt={recipe.title}
                   className="w-full h-full object-cover"
                 />

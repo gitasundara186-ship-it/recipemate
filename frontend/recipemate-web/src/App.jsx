@@ -9,9 +9,15 @@ import GenerateRecipe from "./pages/frontpages/GenerateRecipe";
 import Login from "./pages/auth/Login";
 import Register from "./pages/auth/Register";
 
+import AdminLayout from "./components/AdminLayout";
 import AdminDashboard from "./pages/adminpages/AdminDashboard";
+import RecipeList from "./pages/adminpages/RecipeList";
 import RecipeForm from "./pages/adminpages/RecipeForm";
 import RecipeEdit from "./pages/adminpages/RecipeEdit";
+import CategoryManage from "./pages/adminpages/CategoryManage";
+import IngredientManage from "./pages/adminpages/Ingredients";
+import UserManage from "./pages/adminpages/UserManage";
+import AiHistory from "./pages/adminpages/AiHistory";
 
 export default function App() {
   return (
@@ -29,9 +35,16 @@ export default function App() {
       </Route>
 
       {/* Halaman Admin */}
-      <Route path="/admin/dashboard" element={<AdminDashboard />} />
-      <Route path="/admin/recipes/create" element={<RecipeForm />} />
-      <Route path="/admin/recipes/edit/:id" element={<RecipeEdit />} />
+      <Route path="/admin" element={<AdminLayout />}>
+        <Route path="dashboard" element={<AdminDashboard />} />
+        <Route path="recipes" element={<RecipeList />} />
+        <Route path="recipes/create" element={<RecipeForm />} />
+        <Route path="recipes/edit/:id" element={<RecipeEdit />} />
+        <Route path="categories" element={<CategoryManage />} />
+        <Route path="ingredients" element={<IngredientManage />} />
+        <Route path="users" element={<UserManage />} />
+        <Route path="riwayat-ai" element={<AiHistory />} />
+      </Route>
     </Routes>
   );
 }

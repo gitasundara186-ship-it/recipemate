@@ -103,6 +103,13 @@ export default function Dashboard() {
     { name: "Dessert", value: "Dessert" },
   ];
 
+  const getImageUrl = (image) => {
+    if (!image) return null;
+    return image.startsWith("http")
+      ? image
+      : `http://127.0.0.1:8000/storage/${image}`;
+  };
+
   if (isLoading) {
     return <p className="p-8 text-[#6F4E37]">Memuat resep...</p>;
   }
@@ -349,14 +356,23 @@ export default function Dashboard() {
               );
 
               const isFavorite = !!favorite;
+              const imageUrl = getImageUrl(recipe.image);
 
               return (
                 <div
                   key={recipe.id}
                   className="bg-white rounded-2xl overflow-hidden shadow-sm border border-[#E8D8C3] hover:shadow-lg transition"
                 >
-                  <div className="h-48 bg-[#E8D8C3] flex items-center justify-center relative">
-                    <span className="text-6xl">🍽️</span>
+                  <div className="h-48 bg-[#E8D8C3] flex items-center justify-center relative overflow-hidden">
+                    {imageUrl ? (
+                      <img
+                        src={imageUrl}
+                        alt={recipe.title}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <span className="text-6xl">🍽️</span>
+                    )}
 
                     <button
                       type="button"

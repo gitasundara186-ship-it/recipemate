@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Recipe;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class RecipeController extends Controller
 {
@@ -11,7 +12,7 @@ class RecipeController extends Controller
     {
         $recipes = Recipe::with('category')
             ->latest()
-            ->paginate(10);
+            ->paginate(50);
 
         return response()->json([
             'success' => true,
@@ -30,8 +31,12 @@ class RecipeController extends Controller
             'instructions' => 'required|string',
             'cooking_time' => 'nullable|integer|min:1',
             'servings' => 'nullable|integer|min:1',
-            'image' => 'nullable|string',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
         ]);
+
+        if ($request->hasFile('image')) {
+            $validated['image'] = $request->file('image')->store('recipes', 'public');
+        }
 
         $recipe = Recipe::create($validated);
 
@@ -65,8 +70,15 @@ class RecipeController extends Controller
             'instructions' => 'sometimes|required|string',
             'cooking_time' => 'nullable|integer|min:1',
             'servings' => 'nullable|integer|min:1',
-            'image' => 'nullable|string',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
         ]);
+
+        if ($request->hasFile('image')) {
+            if ($recipe->image && Storage::disk('public')->exists($recipe->image)) {
+                Storage::disk('public')->delete($recipe->image);
+            }
+            $validated['image'] = $request->file('image')->store('recipes', 'public');
+        }
 
         $recipe->update($validated);
 
@@ -80,6 +92,9 @@ class RecipeController extends Controller
     public function destroy($id)
     {
         $recipe = Recipe::findOrFail($id);
+        if ($recipe->image && Storage::disk('public')->exists($recipe->image)) {
+            Storage::disk('public')->delete($recipe->image);
+        }
         $recipe->delete();
 
         return response()->json([
