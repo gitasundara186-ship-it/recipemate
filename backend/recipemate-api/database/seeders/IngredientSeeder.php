@@ -10,7 +10,7 @@ class IngredientSeeder extends Seeder
     public function run(): void
     {
         $now = now();
-        $names = [
+        $ingredients = [
             'Beras Putih',
             'Telur Ayam',
             'Daging Ayam Fillet',
@@ -28,12 +28,11 @@ class IngredientSeeder extends Seeder
             'Bubuk Cokelat',
         ];
 
-        $data = array_map(fn ($name) => [
-            'name' => $name,
-            'created_at' => $now,
-            'updated_at' => $now,
-        ], $names);
-
-        DB::table('ingredients')->insertOrIgnore($data);
+        foreach ($ingredients as $name) {
+            DB::table('ingredients')->updateOrInsert(
+                ['name' => $name],
+                ['created_at' => $now, 'updated_at' => $now]
+            );
+        }
     }
 }

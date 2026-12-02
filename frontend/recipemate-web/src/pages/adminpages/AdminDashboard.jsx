@@ -11,24 +11,31 @@ export default function AdminDashboard() {
   });
 
   useEffect(() => {
-    const fetchStats = async () => {
-      try {
-        const [recRes, catRes, ingRes, usrRes] = await Promise.all([
-          apiClient.get("/recipes"),
-          apiClient.get("/categories"),
-          apiClient.get("/ingredients"),
-          apiClient.get("/users"),
-        ]);
-        setStats({
-          recipes: recRes.data.data?.total ?? recRes.data.data?.length ?? 0,
-          categories: catRes.data.data?.length ?? 0,
-          ingredients: ingRes.data.data?.length ?? 0,
-          users: usrRes.data.data?.length ?? 0,
-        });
-      } catch (err) {
-        console.error(err);
-      }
+    const extractCount = (result) => {
+      if (result.status !== "fulfilled") return 0;
+      const payload = result.value.data?.data ?? result.value.data;
+      if (typeof payload?.total === "number") return payload.total;
+      if (Array.isArray(payload?.data)) return payload.data.length;
+      if (Array.isArray(payload)) return payload.length;
+      return 0;
     };
+
+    const fetchStats = async () => {
+      const [recRes, catRes, ingRes, usrRes] = await Promise.allSettled([
+        apiClient.get("/recipes"),
+        apiClient.get("/categories"),
+        apiClient.get("/ingredients"),
+        apiClient.get("/users"),
+      ]);
+
+      setStats({
+        recipes: extractCount(recRes),
+        categories: extractCount(catRes),
+        ingredients: extractCount(ingRes),
+        users: extractCount(usrRes),
+      });
+    };
+
     fetchStats();
   }, []);
 
