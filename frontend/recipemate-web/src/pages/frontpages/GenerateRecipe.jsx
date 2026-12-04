@@ -1,8 +1,14 @@
 import { useState, useRef, useEffect } from "react";
+import ReactMarkdown from "react-markdown";
 import apiClient from "../../utils/apiClient";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
 
 export default function GenerateRecipe() {
+  useDocumentTitle(
+    "Asisten Memasak AI | RecipeMate",
+    "Tanyakan ide masakan dari bahan yang ada di kulkasmu kepada RecipeMate AI."
+  );
+
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -63,10 +69,6 @@ export default function GenerateRecipe() {
     setMessage("");
     setError("");
   };
-  useDocumentTitle(
-    "Asisten Memasak AI | RecipeMate",
-    "Tanyakan ide masakan dari bahan yang ada di kulkasmu kepada RecipeMate AI."
-  );
 
   return (
     <div className="min-h-screen bg-[#F5EFE6] px-4 py-8 md:px-8">
@@ -165,9 +167,15 @@ export default function GenerateRecipe() {
                     {item.role === "user" ? "You" : "RecipeMate AI"}
                   </p>
 
-                  <div className="text-sm leading-relaxed whitespace-pre-wrap break-words">
-                    {item.content}
-                  </div>
+                  {item.role === "assistant" ? (
+                    <div className="text-sm leading-relaxed space-y-2 [&>h1]:text-lg [&>h1]:font-bold [&>h2]:text-base [&>h2]:font-bold [&>h2]:mt-3 [&>h3]:font-semibold [&>ul]:list-disc [&>ul]:pl-5 [&>ol]:list-decimal [&>ol]:pl-5 [&>hr]:my-3 [&>hr]:border-[#E8D8C3]">
+                      <ReactMarkdown>{item.content}</ReactMarkdown>
+                    </div>
+                  ) : (
+                    <div className="text-sm leading-relaxed whitespace-pre-wrap break-words">
+                      {item.content}
+                    </div>
+                  )}
                 </div>
               </div>
             ))}
