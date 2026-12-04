@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import apiClient from "../../utils/apiClient";
@@ -17,8 +18,40 @@ export default function RecipeDetail() {
     },
   });
 
+  // Dynamic SEO
+  useEffect(() => {
+    if (!recipe) return;
+
+    // Mengubah judul tab browser sesuai nama resep
+    document.title = `${recipe.title} | RecipeMate`;
+
+    // Mengambil atau membuat meta description
+    let metaDescription = document.querySelector(
+      'meta[name="description"]'
+    );
+
+    if (!metaDescription) {
+      metaDescription = document.createElement("meta");
+      metaDescription.setAttribute("name", "description");
+      document.head.appendChild(metaDescription);
+    }
+
+    // Mengubah deskripsi SEO sesuai resep
+    metaDescription.setAttribute(
+      "content",
+      recipe.description ||
+        `Lihat resep ${recipe.title} di RecipeMate.`
+    );
+
+    // Mengembalikan judul tab ketika meninggalkan halaman detail
+    return () => {
+      document.title = "RecipeMate";
+    };
+  }, [recipe]);
+
   const getImageUrl = (image) => {
     if (!image) return null;
+
     return image.startsWith("http")
       ? image
       : `http://127.0.0.1:8000/storage/${image}`;
@@ -28,14 +61,21 @@ export default function RecipeDetail() {
     if (!recipe) return [];
 
     if (Array.isArray(recipe.ingredientsList)) {
-      return recipe.ingredientsList.map((item) => {
-        const ingredient = item.ingredient?.name || item.name || item.ingredient_name;
-        const quantity = item.pivot?.quantity || item.quantity;
+      return recipe.ingredientsList
+        .map((item) => {
+          const ingredient =
+            item.ingredient?.name ||
+            item.name ||
+            item.ingredient_name;
 
-        return quantity
-          ? `${quantity} ${ingredient || ""}`.trim()
-          : ingredient;
-      }).filter(Boolean);
+          const quantity =
+            item.pivot?.quantity || item.quantity;
+
+          return quantity
+            ? `${quantity} ${ingredient || ""}`.trim()
+            : ingredient;
+        })
+        .filter(Boolean);
     }
 
     if (Array.isArray(recipe.ingredients)) {
@@ -61,7 +101,9 @@ export default function RecipeDetail() {
 
     return recipe.instructions
       .split(/\n|(?=\d+[.)]\s*)/)
-      .map((item) => item.replace(/^\d+[.)]\s*/, "").trim())
+      .map((item) =>
+        item.replace(/^\d+[.)]\s*/, "").trim()
+      )
       .filter(Boolean);
   })();
 
@@ -76,7 +118,10 @@ export default function RecipeDetail() {
   if (isError || !recipe) {
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center gap-4 text-[#4B3621]">
-        <p className="text-lg font-semibold">Recipe not found.</p>
+        <p className="text-lg font-semibold">
+          Recipe not found.
+        </p>
+
         <Link
           to="/"
           className="text-sm underline text-[#96704F]"
@@ -103,6 +148,7 @@ export default function RecipeDetail() {
         {/* LEFT COLUMN */}
         <div className="h-full flex flex-col md:pr-0">
           <div className="w-full max-w-[340px] mx-auto md:mx-0">
+
             {/* Recipe Image */}
             <div className="aspect-square w-full rounded-2xl bg-[#E8D8C3] flex items-center justify-center overflow-hidden">
               {imageUrl ? (
@@ -121,25 +167,33 @@ export default function RecipeDetail() {
               <h2 className="text-sm font-semibold text-[#4B3621] mb-1">
                 About This Recipe
               </h2>
+
               <p className="text-sm leading-relaxed text-[#796653]">
-                {recipe.description || "A delicious recipe to try at home."}
+                {recipe.description ||
+                  "A delicious recipe to try at home."}
               </p>
             </div>
 
             {/* Cooking Information */}
             <div className="grid grid-cols-2 gap-3 mt-4">
               <div className="bg-white/60 border border-[#E8D8C3] rounded-xl p-3">
-                <p className="text-xs text-[#967F68]">Cooking Time</p>
+                <p className="text-xs text-[#967F68]">
+                  Cooking Time
+                </p>
+
                 <p className="text-sm font-semibold text-[#4B3621] mt-1">
-                  {recipe.cooking_time || "-"} 
+                  {recipe.cooking_time || "-"}
                   {recipe.cooking_time ? " mins" : ""}
                 </p>
               </div>
 
               <div className="bg-white/60 border border-[#E8D8C3] rounded-xl p-3">
-                <p className="text-xs text-[#967F68]">Servings</p>
+                <p className="text-xs text-[#967F68]">
+                  Servings
+                </p>
+
                 <p className="text-sm font-semibold text-[#4B3621] mt-1">
-                  {recipe.servings || "-"} 
+                  {recipe.servings || "-"}
                   {recipe.servings ? " people" : ""}
                 </p>
               </div>
@@ -149,6 +203,7 @@ export default function RecipeDetail() {
 
         {/* RIGHT COLUMN */}
         <div className="h-full flex flex-col md:pl-0">
+
           {/* Recipe Heading */}
           <div className="mb-4">
             <span className="inline-block bg-[#E8D8C3] text-[#76583D] text-xs font-medium px-3 py-1 rounded-full mb-2">
@@ -201,6 +256,7 @@ export default function RecipeDetail() {
                     <span className="shrink-0 w-6 h-6 rounded-full bg-[#E8D8C3] text-[#76583D] flex items-center justify-center text-xs font-semibold">
                       {index + 1}
                     </span>
+
                     <span className="pt-0.5">{step}</span>
                   </li>
                 ))}

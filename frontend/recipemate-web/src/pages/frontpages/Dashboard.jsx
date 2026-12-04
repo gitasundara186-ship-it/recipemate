@@ -96,16 +96,42 @@ export default function Dashboard() {
   };
 
   const categories = [
-    { name: "Semua", value: "" },
-    { name: "Daging", value: "Daging" },
-    { name: "Makanan Laut", value: "Makanan Laut" },
-    { name: "Sayuran", value: "Sayuran" },
-    { name: "Telur, Tahu & Tempe", value: "Telur, Tahu & Tempe" },
-    { name: "Nasi & Mie", value: "Nasi & Mie" },
+    {
+      name: "Semua",
+      value: "",
+      icon: "🍽️",
+      background: "bg-[#E8D8C3]",
+    },
+    {
+      name: "Daging", value: "Daging" },
+    { name: "Makanan Laut",
+      value: "Makanan Laut",
+      icon: "🍳",
+      background: "bg-[#F3DEC3]",
+    },
+    {
+      name: "Sayuran",
+      value: "Sayuran",
+      icon: "🍚",
+      background: "bg-[#E2E8D5]",
+    },
+    {
+      name: "Telur, Tahu & Tempe",
+      value: "Telur, Tahu & Tempe",
+      icon: "🍲",
+      background: "bg-[#E8DDEB]",
+    },
+    {
+      name: "Nasi & Mie",
+      value: "Nasi & Mie",
+      icon: "🍰",
+      background: "bg-[#F3DCD6]",
+    },
   ];
 
   const getImageUrl = (image) => {
     if (!image) return null;
+
     return image.startsWith("http")
       ? image
       : `http://127.0.0.1:8000/storage/${image}`;
@@ -139,147 +165,71 @@ export default function Dashboard() {
 
   return (
     <div className="max-w-6xl mx-auto px-6 md:px-10">
-
       {/* HERO SECTION */}
-      <section className="grid md:grid-cols-2 items-center gap-8 pt-8 md:pt-10 pb-6 md:pb-10">
-        <div>
-          {user && (
-            <p className="text-xl md:text-2xl font-semibold text-[#8B5E3C] mb-3">
-              Halo, {user.name}!
-            </p>
-          )}
+<section className="relative isolate min-h-[400px] overflow-hidden rounded-3xl bg-[#E8D8C3]">
+  <img
+    src="/images/masakanrumahan.jpg"
+    alt="Hidangan makanan"
+    className="absolute inset-0 h-full w-full object-cover object-center md:left-[35%] md:w-[65%]"
+  />
 
-          <p className="text-[#A07856] font-semibold tracking-[0.25em] text-sm mb-5">
-            COOK SOMETHING DELICIOUS
-          </p>
+  <div className="absolute inset-0 bg-gradient-to-r from-[#F0E4D5] via-[#F5EFE6]/95 via-45% to-transparent md:w-[72%]" />
 
-          <h1 className="text-4xl md:text-6xl font-bold text-[#4B3621] leading-tight">
-            Good Food,
-            <br />
-            Good Mood.
-          </h1>
+  {/* Konten hero */}
+  <div className="relative z-10 flex min-h-[400px] items-center px-7 py-10 md:px-12">
+    <div className="max-w-xl">
+      {user && (
+        <p className="mb-3 text-xl font-semibold text-[#8B5E3C] md:text-2xl">
+          Halo, {user.name}!
+        </p>
+      )}
 
-          <p className="text-[#796653] leading-relaxed mt-6 max-w-md">
-            Temukan inspirasi masakan setiap hari.
-            Dari hidangan sederhana hingga makanan favorit
-            yang bisa kamu buat sendiri di rumah.
-          </p>
+      <p className="mb-4 text-sm font-semibold tracking-[0.25em] text-[#A07856]">
+        COOK SOMETHING DELICIOUS
+      </p>
 
-          <div className="flex flex-wrap gap-3 mt-7">
-            <button
-              type="button"
-              onClick={scrollToRecipes}
-              className="inline-flex items-center justify-center bg-[#6F4E37] text-white px-7 py-3 rounded-full hover:bg-[#4B3621] transition"
-            >
-              Browse Recipes
-            </button>
+      <h1 className="text-4xl font-bold leading-tight text-[#4B3621] md:text-6xl">
+        Good Food,
+        <br />
+        Good Mood.
+      </h1>
 
-            <Link
-              to="/generate"
-              className="inline-flex items-center justify-center gap-2 border border-[#8B5E3C] text-[#8B5E3C] px-7 py-3 rounded-full hover:bg-[#E8D8C3] transition"
-            >
-              <span>💬</span>
-              Chat with RecipeMate AI
-            </Link>
-          </div>
+      <p className="mt-5 max-w-md leading-relaxed text-[#796653]">
+        Temukan inspirasi masakan setiap hari. Dari hidangan sederhana hingga
+        makanan favorit yang bisa kamu buat sendiri di rumah.
+      </p>
 
-          <p className="text-sm text-[#796653] mt-4 max-w-md">
-            Ask AI about your ingredients, discover new recipes,
-            and get cooking tips through conversation!
-          </p>
-        </div>
+      <div className="mt-6 flex flex-wrap gap-3">
+        <button
+          type="button"
+          onClick={scrollToRecipes}
+          className="inline-flex items-center justify-center rounded-full bg-[#6F4E37] px-7 py-3 text-white transition hover:bg-[#4B3621]"
+        >
+          Browse Recipes
+        </button>
 
-        <div className="h-[280px] md:h-[400px] overflow-hidden rounded-3xl">
-          <img
-            src="https://images.unsplash.com/photo-1547592180-85f173990554?w=1000"
-            alt="Hidangan makanan"
-            className="w-full h-full object-cover"
-          />
-        </div>
-      </section>
+        <Link
+          to="/generate"
+          className="inline-flex items-center justify-center gap-2 rounded-full border border-[#8B5E3C] px-7 py-3 text-[#8B5E3C] transition hover:bg-[#E8D8C3]"
+        >
+          <span>💬</span>
+          Chat RecipeMate AI
+        </Link>
+      </div>
 
-      {/* WHY CHOOSE RECIPEMATE */}
-      <section className="py-8 md:py-10">
-        <div className="text-center mb-10">
-          <p className="text-[#A07856] font-semibold tracking-widest text-sm">
-            WHY RECIPEMATE
-          </p>
-
-          <h2 className="text-3xl font-bold text-[#4B3621] mt-2">
-            Why Choose Us?
-          </h2>
-
-          <p className="text-[#796653] mt-3">
-            Temukan pengalaman memasak yang lebih mudah dan menyenangkan.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-7">
-          <div className="bg-white border border-[#E8D8C3] rounded-xl overflow-hidden text-center shadow-sm hover:shadow-md transition">
-            <img
-              src="https://images.unsplash.com/photo-1547592180-85f173990554?w=600"
-              alt="Inspirasi makanan"
-              className="w-full h-48 object-cover"
-            />
-
-            <div className="p-5">
-              <h3 className="text-xl font-bold text-[#4B3621]">
-                Delicious Recipes
-              </h3>
-
-              <p className="text-[#796653] text-sm mt-3">
-                Beragam inspirasi resep makanan untuk menemani setiap harimu.
-              </p>
-            </div>
-          </div>
-
-          <div className="bg-white border border-[#E8D8C3] rounded-xl overflow-hidden text-center shadow-sm hover:shadow-md transition">
-            <img
-              src="https://images.unsplash.com/photo-1556911220-e15b29be8c8f?w=600"
-              alt="Memasak di dapur"
-              className="w-full h-48 object-cover"
-            />
-
-            <div className="p-5">
-              <h3 className="text-xl font-bold text-[#4B3621]">
-                Easy Cooking
-              </h3>
-
-              <p className="text-[#796653] text-sm mt-3">
-                Panduan bahan dan langkah memasak yang mudah diikuti.
-              </p>
-            </div>
-          </div>
-
-          <div className="bg-white border border-[#E8D8C3] rounded-xl overflow-hidden text-center shadow-sm hover:shadow-md transition">
-            <img
-              src="https://images.unsplash.com/photo-1490645935967-10de6ba17061?w=600"
-              alt="Hidangan sehat"
-              className="w-full h-48 object-cover"
-            />
-
-            <div className="p-5">
-              <h3 className="text-xl font-bold text-[#4B3621]">
-                Find Your Favorite
-              </h3>
-
-              <p className="text-[#796653] text-sm mt-3">
-                Simpan resep favorit agar mudah ditemukan kembali.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
+      <p className="mt-4 max-w-md text-sm text-[#796653]">
+        Ask AI about your ingredients, discover new recipes, and get cooking tips
+        through conversation!
+      </p>
+    </div>
+  </div>
+</section>
 
       {/* OUR RECIPES */}
-      <section id="recipes" className="py-8 md:py-10 scroll-mt-6">
-        <div className="text-center mb-8">
-          <p className="text-[#A07856] tracking-widest text-sm font-semibold">
-            DISCOVER SOMETHING DELICIOUS
-          </p>
-
-          <h2 className="text-3xl font-bold text-[#4B3621] mt-2">
-            Our Recipes
+      <section id="recipes" className="pt-10 pb-8 md:pt-12 md:pb-10 scroll-mt-6">
+        <div className="text-center mb-6">
+          <h2 className="text-3xl font-bold text-[#4B3621]">
+            Resep Kami
           </h2>
 
           <p className="text-[#796653] mt-2">
@@ -288,7 +238,7 @@ export default function Dashboard() {
         </div>
 
         {/* SEARCH BAR */}
-        <div className="relative mb-6 max-w-3xl mx-auto">
+        <div className="relative mb-4 max-w-3xl mx-auto">
           <span className="absolute left-5 top-1/2 -translate-y-1/2 text-[#8B5E3C] text-xl">
             🔍
           </span>
@@ -303,24 +253,44 @@ export default function Dashboard() {
         </div>
 
         {/* CATEGORY FILTER */}
-        <div className="flex flex-wrap justify-center gap-3 mb-10">
-          {categories.map((category) => (
-            <button
-              key={category.name}
-              onClick={() => setSelectedCategory(category.value)}
-              className={`px-6 py-2.5 rounded-full font-medium text-sm transition duration-200 ${
-                selectedCategory === category.value
-                  ? "bg-[#6F4E37] text-white shadow-sm"
-                  : "bg-white border border-[#E8D8C3] text-[#6F4E37] hover:bg-[#E8D8C3]"
-              }`}
-            >
-              {category.name}
-            </button>
-          ))}
+        <div className="flex flex-wrap justify-center gap-5 sm:gap-8 mb-6">
+          {categories.map((category) => {
+            const isSelected = selectedCategory === category.value;
+
+            return (
+              <button
+                key={category.name}
+                type="button"
+                onClick={() => setSelectedCategory(category.value)}
+                aria-pressed={isSelected}
+                className="group flex min-w-[68px] flex-col items-center gap-2"
+              >
+                <span
+                  className={`flex h-12 w-12 items-center justify-center rounded-xl text-2xl transition duration-200 ${
+                    isSelected
+                      ? "bg-[#6F4E37] shadow-sm scale-105"
+                      : `${category.background} group-hover:scale-105 group-hover:shadow-sm`
+                  }`}
+                >
+                  {category.icon}
+                </span>
+
+                <span
+                  className={`text-sm font-medium transition ${
+                    isSelected
+                      ? "text-[#6F4E37]"
+                      : "text-[#796653] group-hover:text-[#4B3621]"
+                  }`}
+                >
+                  {category.name}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         {/* RECIPE COUNT */}
-        <div className="mb-5">
+        <div className="mb-3">
           <p className="text-sm text-[#796653]">
             {filteredRecipes.length} recipes found
           </p>
@@ -340,6 +310,7 @@ export default function Dashboard() {
             </p>
 
             <button
+              type="button"
               onClick={() => {
                 setSearchTerm("");
                 setSelectedCategory("");

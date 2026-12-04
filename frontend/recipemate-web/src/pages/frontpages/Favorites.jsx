@@ -108,10 +108,18 @@ export default function Favorites() {
                 className="bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-lg transition duration-300 group"
               >
                 {/* Recipe Image Placeholder */}
-                <div className="h-52 bg-[#EDE2D3] flex items-center justify-center relative">
-                  <span className="text-7xl group-hover:scale-110 transition duration-300">
-                    🍲
-                  </span>
+                <div className="h-52 bg-[#EDE2D3] relative overflow-hidden">
+                  {recipe.image ? (
+                    <img
+                      src={`http://127.0.0.1:8000/storage/${recipe.image}`}
+                      alt={recipe.title}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center">
+                      <span className="text-7xl">🍲</span>
+                    </div>
+                  )}
 
                   <button
                     onClick={() => removeFavorite.mutate(favorite.id)}
@@ -122,7 +130,7 @@ export default function Favorites() {
                     <span className="text-xl">♥</span>
                   </button>
                 </div>
-
+                
                 {/* Recipe Information */}
                 <div className="p-5">
                   <span className="inline-block text-xs font-semibold bg-[#F5EFE6] text-[#795C3A] px-3 py-1 rounded-full mb-3">
