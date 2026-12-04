@@ -19,7 +19,7 @@ class DatabaseSeeder extends Seeder
 
         $this->call([
             CategorySeeder::class,
-            IngredientsSeeder::class,
+            IngredientSeeder::class,
             RecipeSeeder::class,
         ]);
     }

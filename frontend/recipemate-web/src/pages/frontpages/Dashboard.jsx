@@ -96,11 +96,12 @@ export default function Dashboard() {
   };
 
   const categories = [
-    { name: "All", value: "" },
-    { name: "Breakfast", value: "Breakfast" },
-    { name: "Lunch", value: "Lunch" },
-    { name: "Dinner", value: "Dinner" },
-    { name: "Dessert", value: "Dessert" },
+    { name: "Semua", value: "" },
+    { name: "Daging", value: "Daging" },
+    { name: "Makanan Laut", value: "Makanan Laut" },
+    { name: "Sayuran", value: "Sayuran" },
+    { name: "Telur, Tahu & Tempe", value: "Telur, Tahu & Tempe" },
+    { name: "Nasi & Mie", value: "Nasi & Mie" },
   ];
 
   const getImageUrl = (image) => {

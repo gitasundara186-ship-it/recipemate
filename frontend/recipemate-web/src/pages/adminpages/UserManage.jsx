@@ -1,47 +1,59 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import apiClient from "../../utils/apiClient";
+import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
+import apiClient from "../../utils/apiClient";
 
 export default function UserManage() {
-  const queryClient = useQueryClient();
+  const [users, setUsers] = useState([]);
 
-  const { data: users = [] } = useQuery({
-    queryKey: ["users"],
-    queryFn: async () => (await apiClient.get("/users")).data.data,
-  });
+  const fetchUsers = async () => {
+    try {
+      const res = await apiClient.get("/users");
+      setUsers(res.data?.data ?? res.data ?? []);
+    } catch (err) {
+      console.error(err);
+    }
+  };
 
-  const delUser = useMutation({
-    mutationFn: async (id) => apiClient.delete(`/users/${id}`),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["users"] });
-      toast.success("Pengguna dihapus!");
-    },
-  });
+  useEffect(() => {
+    fetchUsers();
+  }, []);
+
+  const handleDelete = async (id) => {
+    if (!window.confirm("Yakin ingin menghapus pengguna ini?")) return;
+    try {
+      await apiClient.delete(`/users/${id}`);
+      toast.success("Pengguna berhasil dihapus.");
+      fetchUsers();
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Gagal menghapus pengguna.");
+    }
+  };
 
   return (
     <div className="max-w-5xl mx-auto">
-      <h2 className="text-2xl font-bold text-[#4A3423] mb-6">Data Pengguna</h2>
+      <h1 className="text-3xl font-bold text-[#4A3520] mb-6">Data Pengguna</h1>
 
-      <div className="bg-white border border-[#EAE2D6] rounded-2xl overflow-hidden">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-[#FAF6F0] border-b border-[#EAE2D6] text-xs uppercase text-[#7D6B5D]">
-            <tr>
-              <th className="py-3.5 px-5">No</th>
-              <th className="py-3.5 px-5">Nama</th>
-              <th className="py-3.5 px-5">Email</th>
-              <th className="py-3.5 px-5 text-right">Aksi</th>
+      <div className="bg-white border border-[#E6DDD0] rounded-2xl overflow-hidden">
+        <table className="w-full text-left border-collapse">
+          <thead>
+            <tr className="border-b border-[#E6DDD0] text-xs font-semibold text-[#8C6D53] uppercase">
+              <th className="py-4 px-6 w-20">NO</th>
+              <th className="py-4 px-6">NAMA</th>
+              <th className="py-4 px-6">EMAIL</th>
+              <th className="py-4 px-6 text-right">AKSI</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#F0E8DC]">
-            {users.map((u, idx) => (
-              <tr key={u.id}>
-                <td className="py-3 px-5">{idx + 1}</td>
-                <td className="py-3 px-5 font-medium text-[#4A3423]">{u.name}</td>
-                <td className="py-3 px-5 text-[#7D6B5D]">{u.email}</td>
-                <td className="py-3 px-5 text-right">
+          <tbody className="divide-y divide-[#F3ECE1] text-sm text-[#4A3520]">
+            {users.map((user, idx) => (
+              <tr key={user.id}>
+                <td className="py-4 px-6">{idx + 1}</td>
+                <td className="py-4 px-6 font-medium">{user.name}</td>
+                <td className="py-4 px-6 text-[#7D6B5D]">{user.email}</td>
+                <td className="py-4 px-6 text-right">
                   <button
-                    onClick={() => delUser.mutate(u.id)}
-                    className="px-3 py-1 rounded-lg bg-[#FBEAE8] text-[#A64438] text-xs font-medium"
+                    type="button"
+                    onClick={() => handleDelete(user.id)}
+                    className="px-4 py-1.5 rounded-lg bg-[#FDF2F2] text-[#C65D57] hover:bg-[#C65D57] hover:text-white text-xs font-semibold transition"
                   >
                     Hapus
                   </button>

@@ -30,4 +30,15 @@ class CategoryController extends Controller
             'data' => $category,
         ], 201);
     }
+
+    public function destroy($id)
+    {
+        $category = Category::findOrFail($id);
+        $category->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Kategori berhasil dihapus',
+        ]);
+    }
 }

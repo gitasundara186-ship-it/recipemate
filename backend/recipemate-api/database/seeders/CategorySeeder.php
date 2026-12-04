@@ -11,20 +11,24 @@ class CategorySeeder extends Seeder
     {
         $categories = [
             [
-                'name' => 'Breakfast',
-                'description' => 'Resep untuk sarapan',
+                'name' => 'Daging',
+                'description' => 'Resep untuk masakan berbahan dasar daging',
             ],
             [
-                'name' => 'Lunch',
-                'description' => 'Resep untuk makan siang',
+                'name' => 'Makanan Laut',
+                'description' => 'Resep untuk masakan berbahan dasar makanan laut',
             ],
             [
-                'name' => 'Dinner',
-                'description' => 'Resep untuk makan malam',
+                'name' => 'Sayuran',
+                'description' => 'Resep untuk masakan sayuran',
             ],
             [
-                'name' => 'Dessert',
-                'description' => 'Resep makanan penutup',
+                'name' => 'Telur, Tahu & Tempe',
+                'description' => 'Resep untuk masakan berbahan dasar telur, tahu, dan tempe',
+            ],
+            [
+                'name' => 'Nasi & Mie',
+                'description' => 'Resep untuk masakan berbahan dasar nasi & mie',
             ],
         ];
 
