@@ -181,12 +181,12 @@ export default function Dashboard() {
       {/* HERO SECTION */}
       <section className="relative isolate min-h-[400px] overflow-hidden rounded-3xl bg-[#E8D8C3]">
         <img
-          src="/images/masakanrumahan.jpg"
+          src="/images/bahan.jpg"
           alt="Hidangan makanan"
-          className="absolute inset-0 h-full w-full object-cover object-center md:left-[35%] md:w-[65%]"
+          className="absolute inset-0 h-full w-full object-cover object-center"
         />
 
-        <div className="absolute inset-0 bg-gradient-to-r from-[#F0E4D5] via-[#F5EFE6]/95 via-45% to-transparent md:w-[72%]" />
+  <div className="absolute inset-0 bg-gradient-to-r from-[#F0E4D5] via-[#F5EFE6]/95 via-45% to-transparent md:w-[72%]" />
 
         {/* Konten hero */}
         <div className="relative z-10 flex min-h-[400px] items-center px-7 py-10 md:px-12">
