@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import apiClient from "../../utils/apiClient";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
 
 export default function GenerateRecipe() {
   const [message, setMessage] = useState("");
@@ -62,6 +63,10 @@ export default function GenerateRecipe() {
     setMessage("");
     setError("");
   };
+  useDocumentTitle(
+    "Asisten Memasak AI | RecipeMate",
+    "Tanyakan ide masakan dari bahan yang ada di kulkasmu kepada RecipeMate AI."
+  );
 
   return (
     <div className="min-h-screen bg-[#F5EFE6] px-4 py-8 md:px-8">

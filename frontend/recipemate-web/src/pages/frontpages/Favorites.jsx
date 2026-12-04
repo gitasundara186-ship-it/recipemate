@@ -2,8 +2,21 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import apiClient from "../../utils/apiClient";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
+
+const getImageUrl = (image) => {
+  if (!image) return null;
+  return image.startsWith("http")
+    ? image
+    : `http://127.0.0.1:8000/storage/${image}`;
+};
 
 export default function Favorites() {
+  useDocumentTitle(
+    "Resep Favorit Saya | RecipeMate",
+    "Kumpulan resep masakan favorit yang telah kamu simpan di RecipeMate."
+  );
+
   const queryClient = useQueryClient();
 
   const {
@@ -102,16 +115,26 @@ export default function Favorites() {
 
             if (!recipe) return null;
 
+            const imageUrl = getImageUrl(recipe.image);
+
             return (
               <div
                 key={favorite.id}
                 className="bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-lg transition duration-300 group"
               >
-                {/* Recipe Image Placeholder */}
-                <div className="h-52 bg-[#EDE2D3] flex items-center justify-center relative">
-                  <span className="text-7xl group-hover:scale-110 transition duration-300">
-                    🍲
-                  </span>
+                {/* Recipe Image */}
+                <div className="h-52 bg-[#EDE2D3] flex items-center justify-center relative overflow-hidden">
+                  {imageUrl ? (
+                    <img
+                      src={imageUrl}
+                      alt={recipe.title}
+                      className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                    />
+                  ) : (
+                    <span className="text-7xl group-hover:scale-110 transition duration-300">
+                      🍲
+                    </span>
+                  )}
 
                   <button
                     onClick={() => removeFavorite.mutate(favorite.id)}

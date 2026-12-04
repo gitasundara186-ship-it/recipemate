@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import apiClient from "../../utils/apiClient";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
 
 export default function RecipeDetail() {
   const { id } = useParams();
@@ -16,6 +17,11 @@ export default function RecipeDetail() {
       return response.data.data;
     },
   });
+
+  useDocumentTitle(
+    recipe ? `${recipe.title} | RecipeMate` : "Memuat Resep... | RecipeMate",
+    recipe?.description || "Lihat bahan lengkap dan langkah memasak praktis di RecipeMate."
+  );
 
   const getImageUrl = (image) => {
     if (!image) return null;
