@@ -15,6 +15,13 @@ export default function Dashboard() {
     setSelectedCategory,
   } = useOutletContext();
 
+  useDocumentTitle(
+    selectedCategory
+      ? `Resep ${selectedCategory} | RecipeMate`
+      : "RecipeMate - Good Food, Good Mood",
+    "Temukan inspirasi masakan rumahan setiap hari berdasarkan kategori bahan makanan atau tanya asisten AI RecipeMate."
+  );
+
   const { recipes, isLoading, error } = useRecipes();
   const { user, isAuthenticated } = useAuth();
 
@@ -97,43 +104,43 @@ export default function Dashboard() {
   };
 
   const categories = [
-  {
-    name: "Semua",
-    value: "",
-    icon: "🍽️",
-    background: "bg-[#F3E5D5]",
-  },
-  {
-    name: "Daging",
-    value: "Daging",
-    icon: "🥩",
-    background: "bg-[#F3D9D0]",
-  },
-  {
-    name: "Makanan Laut",
-    value: "Makanan Laut",
-    icon: "🦐",
-    background: "bg-[#F5E3C8]",
-  },
-  {
-    name: "Sayuran",
-    value: "Sayuran",
-    icon: "🥬",
-    background: "bg-[#E3EAD8]",
-  },
-  {
-    name: "Telur, Tahu & Tempe",
-    value: "Telur, Tahu & Tempe",
-    icon: "🥚",
-    background: "bg-[#EAE0F0]",
-  },
-  {
-    name: "Nasi & Mie",
-    value: "Nasi & Mie",
-    icon: "🍜",
-    background: "bg-[#F3DCD8]",
-  },
-];
+    {
+      name: "Semua",
+      value: "",
+      icon: "🍽️",
+      background: "bg-[#F3E5D5]",
+    },
+    {
+      name: "Daging",
+      value: "Daging",
+      icon: "🥩",
+      background: "bg-[#F3D9D0]",
+    },
+    {
+      name: "Makanan Laut",
+      value: "Makanan Laut",
+      icon: "🦐",
+      background: "bg-[#F5E3C8]",
+    },
+    {
+      name: "Sayuran",
+      value: "Sayuran",
+      icon: "🥬",
+      background: "bg-[#E3EAD8]",
+    },
+    {
+      name: "Telur, Tahu & Tempe",
+      value: "Telur, Tahu & Tempe",
+      icon: "🥚",
+      background: "bg-[#EAE0F0]",
+    },
+    {
+      name: "Nasi & Mie",
+      value: "Nasi & Mie",
+      icon: "🍜",
+      background: "bg-[#F3DCD8]",
+    },
+  ];
 
   const getImageUrl = (image) => {
     if (!image) return null;
@@ -168,79 +175,68 @@ export default function Dashboard() {
 
     return matchesSearch && matchesCategory;
   });
-  useDocumentTitle(
-    selectedCategory
-      ? `Resep ${selectedCategory} | RecipeMate`
-      : "RecipeMate - Good Food, Good Mood",
-    "Temukan inspirasi masakan rumahan setiap hari berdasarkan kategori bahan makanan atau tanya asisten AI RecipeMate."
-  );
-
 
   return (
     <div className="max-w-6xl mx-auto px-6 md:px-10">
       {/* HERO SECTION */}
-<section className="relative isolate min-h-[400px] overflow-hidden rounded-3xl bg-[#E8D8C3]">
-  <img
-<<<<<<< HEAD
-    src="/masakanrumahan.jpeg"
-=======
-    src="/images/masakanrumahan.jpg"
->>>>>>> e8e4c2aecc2396933d2af3ec3afc854de78c9d6f
-    alt="Hidangan makanan"
-    className="absolute inset-0 h-full w-full object-cover object-center md:left-[35%] md:w-[65%]"
-  />
+      <section className="relative isolate min-h-[400px] overflow-hidden rounded-3xl bg-[#E8D8C3]">
+        <img
+          src="/images/masakanrumahan.jpg"
+          alt="Hidangan makanan"
+          className="absolute inset-0 h-full w-full object-cover object-center md:left-[35%] md:w-[65%]"
+        />
 
-  <div className="absolute inset-0 bg-gradient-to-r from-[#F0E4D5] via-[#F5EFE6]/95 via-45% to-transparent md:w-[72%]" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#F0E4D5] via-[#F5EFE6]/95 via-45% to-transparent md:w-[72%]" />
 
-  {/* Konten hero */}
-  <div className="relative z-10 flex min-h-[400px] items-center px-7 py-10 md:px-12">
-    <div className="max-w-xl">
-      {user && (
-        <p className="mb-3 text-xl font-semibold text-[#8B5E3C] md:text-2xl">
-          Halo, {user.name}!
-        </p>
-      )}
+        {/* Konten hero */}
+        <div className="relative z-10 flex min-h-[400px] items-center px-7 py-10 md:px-12">
+          <div className="max-w-xl">
+            {user && (
+              <p className="mb-3 text-xl font-semibold text-[#8B5E3C] md:text-2xl">
+                Halo, {user.name}!
+              </p>
+            )}
 
-      <p className="mb-4 text-sm font-semibold tracking-[0.25em] text-[#A07856]">
-        COOK SOMETHING DELICIOUS
-      </p>
+            <p className="mb-4 text-sm font-semibold tracking-[0.25em] text-[#A07856]">
+              COOK SOMETHING DELICIOUS
+            </p>
 
-      <h1 className="text-4xl font-bold leading-tight text-[#4B3621] md:text-6xl">
-        Good Food,
-        <br />
-        Good Mood.
-      </h1>
+            <h1 className="text-4xl font-bold leading-tight text-[#4B3621] md:text-6xl">
+              Good Food,
+              <br />
+              Good Mood.
+            </h1>
 
-      <p className="mt-5 max-w-md leading-relaxed text-[#796653]">
-        Temukan inspirasi masakan setiap hari. Dari hidangan sederhana hingga
-        makanan favorit yang bisa kamu buat sendiri di rumah.
-      </p>
+            <p className="mt-5 max-w-md leading-relaxed text-[#796653]">
+              Temukan inspirasi masakan setiap hari. Dari hidangan sederhana hingga
+              makanan favorit yang bisa kamu buat sendiri di rumah.
+            </p>
 
-      <div className="mt-6 flex flex-wrap gap-3">
-        <button
-          type="button"
-          onClick={scrollToRecipes}
-          className="inline-flex items-center justify-center rounded-full bg-[#6F4E37] px-7 py-3 text-white transition hover:bg-[#4B3621]"
-        >
-          Browse Recipes
-        </button>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={scrollToRecipes}
+                className="inline-flex items-center justify-center rounded-full bg-[#6F4E37] px-7 py-3 text-white transition hover:bg-[#4B3621]"
+              >
+                Browse Recipes
+              </button>
 
-        <Link
-          to="/generate"
-          className="rounded-full border border-[#8B6548] bg-[#FFF9F1] px-8 py-4 text-[#5A3E2B] hover:bg-[#F3E5D5] transition-colors"
-          >
-          <span>💬</span>
-          Chat RecipeMate AI
-        </Link>
-      </div>
+              <Link
+                to="/generate"
+                className="rounded-full border border-[#8B6548] bg-[#FFF9F1] px-8 py-4 text-[#5A3E2B] hover:bg-[#F3E5D5] transition-colors"
+              >
+                <span>💬</span>
+                Chat RecipeMate AI
+              </Link>
+            </div>
 
-      <p className="mt-4 max-w-md text-sm text-[#796653]">
-        Ask AI about your ingredients, discover new recipes, and get cooking tips
-        through conversation!
-      </p>
-    </div>
-  </div>
-</section>
+            <p className="mt-4 max-w-md text-sm text-[#796653]">
+              Ask AI about your ingredients, discover new recipes, and get cooking tips
+              through conversation!
+            </p>
+          </div>
+        </div>
+      </section>
 
       {/* OUR RECIPES */}
       <section id="recipes" className="pt-10 pb-8 md:pt-12 md:pb-10 scroll-mt-6">

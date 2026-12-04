@@ -19,12 +19,10 @@ export default function RecipeDetail() {
     },
   });
 
-<<<<<<< HEAD
   useDocumentTitle(
     recipe ? `${recipe.title} | RecipeMate` : "Memuat Resep... | RecipeMate",
     recipe?.description || "Lihat bahan lengkap dan langkah memasak praktis di RecipeMate."
   );
-=======
   // Dynamic SEO
   useEffect(() => {
     if (!recipe) return;
@@ -55,7 +53,6 @@ export default function RecipeDetail() {
       document.title = "RecipeMate";
     };
   }, [recipe]);
->>>>>>> e8e4c2aecc2396933d2af3ec3afc854de78c9d6f
 
   const getImageUrl = (image) => {
     if (!image) return null;
