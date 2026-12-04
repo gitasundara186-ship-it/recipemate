@@ -20,8 +20,8 @@ export default function AdminLayout() {
 
   return (
     <div className="min-h-screen flex bg-[#F7F3EB] text-[#4A3520]">
-      {/* Sidebar Cokelat Espresso */}
-      <aside className="w-64 bg-[#4A3520] text-[#FAF6F0] flex flex-col justify-between p-6 shadow-md">
+      {/* Sidebar Cokelat Espresso (Fixed/Sticky saat di-scroll) */}
+      <aside className="w-64 sticky top-0 h-screen shrink-0 overflow-y-auto bg-[#4A3520] text-[#FAF6F0] flex flex-col justify-between p-6 shadow-md">
         <div>
           <div className="mb-8 px-3 border-b border-[#5E452C] pb-5">
             <Link to="/" className="text-2xl font-bold tracking-tight text-white">
@@ -51,7 +51,7 @@ export default function AdminLayout() {
           </nav>
         </div>
 
-        <div className="space-y-2 border-t border-[#5E452C] pt-4">
+        <div className="space-y-2 border-t border-[#5E452C] pt-4 mt-6">
           <Link
             to="/"
             className="block px-4 py-2 text-xs text-[#D5C3B0] hover:text-white transition"
@@ -68,7 +68,7 @@ export default function AdminLayout() {
       </aside>
 
       {/* Konten Utama */}
-      <main className="flex-1 p-8 overflow-y-auto">
+      <main className="flex-1 p-8 min-w-0">
         <Outlet />
       </main>
     </div>

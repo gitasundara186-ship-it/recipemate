@@ -1,8 +1,14 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import apiClient from "../../utils/apiClient";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
 
 export default function CategoryManage() {
+  useDocumentTitle(
+  "Kelola Kategori | Admin RecipeMate",
+  "Daftar dan pengelolaan kategori resep masakan di RecipeMate."
+  );
+  
   const [categories, setCategories] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);

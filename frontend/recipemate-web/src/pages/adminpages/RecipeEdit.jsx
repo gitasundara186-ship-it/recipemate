@@ -3,6 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import apiClient from "../../utils/apiClient";
 import toast from "react-hot-toast";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
 
 export default function RecipeEdit() {
   const { id } = useParams();
@@ -108,6 +109,10 @@ export default function RecipeEdit() {
 
     updateRecipe.mutate(payload);
   };
+  useDocumentTitle(
+  recipe ? `Edit Resep: ${recipe.title} | Admin RecipeMate` : "Edit Resep | Admin RecipeMate",
+  "Perbarui detail resep, bahan, dan foto masakan di RecipeMate."
+  );
 
   if (isLoading) {
     return <p className="p-6 text-[#7D6B5D]">Memuat data resep...</p>;

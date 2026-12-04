@@ -1,4 +1,10 @@
+import useDocumentTitle from "../../hooks/useDocumentTitle";
+
 export default function AiHistory() {
+  useDocumentTitle(
+  "Riwayat AI | Admin RecipeMate",
+  "Log dan riwayat percakapan asisten memasak AI di RecipeMate."
+  );
   return (
     <div className="max-w-5xl mx-auto">
       <h2 className="text-2xl font-bold text-[#4A3423] mb-2">Riwayat AI</h2>

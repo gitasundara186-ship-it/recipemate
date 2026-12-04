@@ -1,8 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import apiClient from "../../utils/apiClient";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
 
 export default function AdminDashboard() {
+  useDocumentTitle(
+  "Dashboard Pengelola | Admin RecipeMate",
+  "Ringkasan statistik resep, kategori, bahan makanan, dan pengguna di RecipeMate."
+  );
   const [stats, setStats] = useState({
     recipes: "—",
     categories: "—",

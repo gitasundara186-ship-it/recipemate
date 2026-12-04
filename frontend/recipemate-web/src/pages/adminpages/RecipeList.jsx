@@ -1,10 +1,15 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import axios from "axios";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
 
 const API = "http://127.0.0.1:8000/api";
 
 export default function RecipeList() {
+  useDocumentTitle(
+  "Kelola Resep | Admin RecipeMate",
+  "Daftar dan pengelolaan seluruh data resep masakan di RecipeMate."
+  );
   const [recipes, setRecipes] = useState([]);
 
   const loadRecipes = async () => {

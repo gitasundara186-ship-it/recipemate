@@ -1,8 +1,13 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import apiClient from "../../utils/apiClient";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
 
 export default function Ingredients() {
+  useDocumentTitle(
+  "Kelola Bahan | Admin RecipeMate",
+  "Daftar master bahan makanan untuk resep di RecipeMate."
+  );
   const [ingredients, setIngredients] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);

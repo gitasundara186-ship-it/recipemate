@@ -1,8 +1,13 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import apiClient from "../../utils/apiClient";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
 
 export default function UserManage() {
+  useDocumentTitle(
+  "Kelola Pengguna | Admin RecipeMate",
+  "Daftar dan pengelolaan akun pengguna terdaftar di RecipeMate."
+  );
   const [users, setUsers] = useState([]);
 
   const fetchUsers = async () => {

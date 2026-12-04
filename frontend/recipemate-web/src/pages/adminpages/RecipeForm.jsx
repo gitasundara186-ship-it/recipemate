@@ -3,8 +3,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import apiClient from "../../utils/apiClient";
 import toast from "react-hot-toast";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
 
 export default function RecipeForm() {
+  useDocumentTitle(
+  "Tambah Resep Baru | Admin RecipeMate",
+  "Formulir penambahan resep masakan baru beserta bahan dan langkah memasak."
+  );
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
