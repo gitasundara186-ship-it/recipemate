@@ -96,38 +96,43 @@ export default function Dashboard() {
   };
 
   const categories = [
-    {
-      name: "Semua",
-      value: "",
-      icon: "🍽️",
-      background: "bg-[#E8D8C3]",
-    },
-    {
-      name: "Daging", value: "Daging" },
-    { name: "Makanan Laut",
-      value: "Makanan Laut",
-      icon: "🍳",
-      background: "bg-[#F3DEC3]",
-    },
-    {
-      name: "Sayuran",
-      value: "Sayuran",
-      icon: "🍚",
-      background: "bg-[#E2E8D5]",
-    },
-    {
-      name: "Telur, Tahu & Tempe",
-      value: "Telur, Tahu & Tempe",
-      icon: "🍲",
-      background: "bg-[#E8DDEB]",
-    },
-    {
-      name: "Nasi & Mie",
-      value: "Nasi & Mie",
-      icon: "🍰",
-      background: "bg-[#F3DCD6]",
-    },
-  ];
+  {
+    name: "Semua",
+    value: "",
+    icon: "🍽️",
+    background: "bg-[#F3E5D5]",
+  },
+  {
+    name: "Daging",
+    value: "Daging",
+    icon: "🥩",
+    background: "bg-[#F3D9D0]",
+  },
+  {
+    name: "Makanan Laut",
+    value: "Makanan Laut",
+    icon: "🦐",
+    background: "bg-[#F5E3C8]",
+  },
+  {
+    name: "Sayuran",
+    value: "Sayuran",
+    icon: "🥬",
+    background: "bg-[#E3EAD8]",
+  },
+  {
+    name: "Telur, Tahu & Tempe",
+    value: "Telur, Tahu & Tempe",
+    icon: "🥚",
+    background: "bg-[#EAE0F0]",
+  },
+  {
+    name: "Nasi & Mie",
+    value: "Nasi & Mie",
+    icon: "🍜",
+    background: "bg-[#F3DCD8]",
+  },
+];
 
   const getImageUrl = (image) => {
     if (!image) return null;
@@ -210,8 +215,8 @@ export default function Dashboard() {
 
         <Link
           to="/generate"
-          className="inline-flex items-center justify-center gap-2 rounded-full border border-[#8B5E3C] px-7 py-3 text-[#8B5E3C] transition hover:bg-[#E8D8C3]"
-        >
+          className="rounded-full border border-[#8B6548] bg-[#FFF9F1] px-8 py-4 text-[#5A3E2B] hover:bg-[#F3E5D5] transition-colors"
+          >
           <span>💬</span>
           Chat RecipeMate AI
         </Link>

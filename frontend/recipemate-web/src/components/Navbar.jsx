@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import { useAuth } from "../contexts/AuthContext";
@@ -5,6 +6,7 @@ import { useAuth } from "../contexts/AuthContext";
 export default function Navbar() {
   const { isAuthenticated, isAdmin, logout } = useAuth();
   const navigate = useNavigate();
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
 
   const linkClass = ({ isActive }) =>
     `transition duration-200 ${
@@ -14,6 +16,7 @@ export default function Navbar() {
     }`;
 
   const handleLogout = async () => {
+    setIsProfileOpen(false);
     await logout();
     toast.success("Berhasil logout.");
     navigate("/");
@@ -88,12 +91,38 @@ export default function Navbar() {
                 </Link>
               )}
 
-              <button
-                onClick={handleLogout}
-                className="border border-[#8B5E3C] text-[#8B5E3C] px-4 py-2 rounded-full hover:bg-[#8B5E3C] hover:text-white transition"
-              >
-                Logout
-              </button>
+              {/* Avatar profil dan dropdown Logout */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setIsProfileOpen((prev) => !prev)}
+                  aria-label="Buka menu profil"
+                  aria-expanded={isProfileOpen}
+                  className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#8B6548] bg-[#E5E5E5] text-[#777777] transition hover:bg-[#D8D8D8]"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="h-8 w-8"
+                    fill="currentColor"
+                    aria-hidden="true"
+                  >
+                    <circle cx="12" cy="8" r="4" />
+                    <path d="M4 21c0-4.2 3.6-7 8-7s8 2.8 8 7H4z" />
+                  </svg>
+                </button>
+
+                {isProfileOpen && (
+                  <div className="absolute right-0 top-full z-50 mt-2 w-36 overflow-hidden rounded-xl border border-[#E5D5C5] bg-[#FFF9F1] py-2 shadow-lg">
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      className="w-full px-4 py-2 text-left text-sm text-[#5A3E2B] transition hover:bg-[#F3E5D5]"
+                    >
+                      Logout
+                    </button>
+                  </div>
+                )}
+              </div>
             </>
           )}
         </div>
