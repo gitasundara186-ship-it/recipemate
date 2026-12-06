@@ -1,6 +1,7 @@
-import { Link, useNavigate, useOutletContext } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
+import useRecipeStore from "../../store/useRecipeStore";
 
 import { useRecipes } from "../../utils/RecipeContext";
 import { useAuth } from "../../contexts/AuthContext";
@@ -13,7 +14,8 @@ export default function Dashboard() {
     setSearchTerm,
     selectedCategory,
     setSelectedCategory,
-  } = useOutletContext();
+    resetFilters,
+  } = useRecipeStore();
 
   useDocumentTitle(
     selectedCategory

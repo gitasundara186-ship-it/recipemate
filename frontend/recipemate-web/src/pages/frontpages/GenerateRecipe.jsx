@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import ReactMarkdown from "react-markdown";
 import apiClient from "../../utils/apiClient";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
+import useAiChatStore from "../../store/useAiChatStore";
 
 export default function GenerateRecipe() {
   useDocumentTitle(
@@ -10,7 +11,7 @@ export default function GenerateRecipe() {
   );
 
   const [message, setMessage] = useState("");
-  const [messages, setMessages] = useState([]);
+  const { messages, addMessage, clearMessages } = useAiChatStore();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -32,10 +33,7 @@ export default function GenerateRecipe() {
       content: item.content,
     }));
 
-    setMessages((prev) => [
-      ...prev,
-      { role: "user", content: userMessage },
-    ]);
+    addMessage({ role: "user", content: userMessage });
 
     setMessage("");
     setLoading(true);
@@ -47,13 +45,10 @@ export default function GenerateRecipe() {
         history,
       });
 
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: "assistant",
-          content: response.data.data.reply,
-        },
-      ]);
+      addMessage({
+        role: "assistant",
+        content: response.data.data.reply,
+      });
     } catch (err) {
       setError(
         err.response?.data?.message ||
@@ -65,7 +60,7 @@ export default function GenerateRecipe() {
   };
 
   const handleNewChat = () => {
-    setMessages([]);
+    clearMessages();
     setMessage("");
     setError("");
   };
