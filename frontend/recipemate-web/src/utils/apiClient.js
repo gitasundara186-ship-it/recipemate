@@ -8,6 +8,7 @@ const apiClient = axios.create({
   },
 });
 
+// Sisipkan token pada setiap request jika tersedia
 apiClient.interceptors.request.use((config) => {
   const token = localStorage.getItem("token");
 
@@ -17,5 +18,23 @@ apiClient.interceptors.request.use((config) => {
 
   return config;
 });
+
+// Tangani token tidak valid atau kedaluwarsa
+apiClient.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401) {
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+
+      // Hindari mengarahkan ulang jika sudah berada di halaman login
+      if (window.location.pathname !== "/login") {
+        window.location.href = "/login";
+      }
+    }
+
+    return Promise.reject(error);
+  }
+);
 
 export default apiClient;
