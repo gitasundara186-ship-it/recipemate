@@ -1,3 +1,4 @@
+
 import { useEffect } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -12,10 +13,16 @@ import useDocumentTitle from "../../hooks/useDocumentTitle";
 const resolveRecipeImage = (imagePath) => {
   if (!imagePath) return null;
   if (imagePath.startsWith("http")) return imagePath;
+
   const cleanPath = imagePath.replace(/^\/+/, "");
-  if (cleanPath.startsWith("images/") || cleanPath.startsWith("storage/")) {
+
+  if (
+    cleanPath.startsWith("images/") ||
+    cleanPath.startsWith("storage/")
+  ) {
     return `http://localhost:8000/${cleanPath}`;
   }
+
   return `http://localhost:8000/storage/${cleanPath}`;
 };
 
@@ -154,7 +161,7 @@ export default function Dashboard() {
 
   // Tampilan ikon dan warna setiap kategori
   const categoryStyles = {
-    "Daging": {
+    Daging: {
       icon: "🥩",
       background: "bg-[#F3D9D0]",
     },
@@ -162,11 +169,11 @@ export default function Dashboard() {
       icon: "🦐",
       background: "bg-[#F5E3C8]",
     },
-    "Sayuran": {
+    Sayuran: {
       icon: "🥬",
       background: "bg-[#E3EAD8]",
     },
-    "Telur": {
+    Telur: {
       icon: "🥚",
       background: "bg-[#EAE0F0]",
     },

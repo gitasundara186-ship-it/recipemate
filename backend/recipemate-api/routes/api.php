@@ -61,9 +61,13 @@ Route::middleware(['auth:sanctum', 'admin'])->group(function () {
     });
 
     Route::get('/ai-histories', function () {
-        return response()->json([
-            'success' => true,
-            'data' => Cache::get('ai_chat_logs', []),
-        ]);
-    });
+    $logs = \App\Models\AiLog::with('user')
+        ->latest()
+        ->get();
+
+    return response()->json([
+        'success' => true,
+        'data' => $logs,
+    ]);
+});
 });

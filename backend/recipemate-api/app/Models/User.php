@@ -28,6 +28,11 @@ class User extends Authenticatable
         return $this->hasMany(Favorite::class);
     }
 
+    public function aiLogs(): HasMany
+    {
+        return $this->hasMany(AiLog::class);
+    }
+
     protected function casts(): array
     {
         return [

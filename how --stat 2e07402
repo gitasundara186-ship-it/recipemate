@@ -1,0 +1,10 @@
+[33mb0ba634[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m Update seo RecipeMate
+[33m2e07402[m Fix AI recipe generation and admin recipe management
+[33mf735034[m perbaikan integrasi AI di chat
+[33mcb2e676[m implementasi zustand state management
+[33m881dfa9[m Add frontend route protection
+[33m1c78648[m Add role-based access control
+[33m0f6303c[m dynamic seo admin
+[33me811d61[m rapiin jawaban AI
+[33m2a5c5f1[m Update dashboard image
+[33m7a3253a[m revisi dynamic seo

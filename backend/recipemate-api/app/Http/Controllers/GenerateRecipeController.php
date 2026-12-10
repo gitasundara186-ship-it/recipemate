@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AiLog;
 use App\Models\Category;
 use App\Models\Ingredient;
 use App\Models\Recipe;
@@ -16,125 +17,140 @@ class GenerateRecipeController extends Controller
     /**
      * Chat AI berdasarkan bahan makanan dengan konteks database RecipeMate.
      */
-    public function generate(Request $request): JsonResponse
-    {
-        $validated = $request->validate([
-            'message' => 'required|string|max:1000',
-            'history' => 'nullable|array|max:20',
-            'history.*.role' => 'required|in:user,assistant',
-            'history.*.content' => 'required|string|max:3000',
-        ]);
+    
+public function generate(Request $request): JsonResponse
+{
+    $validated = $request->validate([
+        'message' => 'required|string|max:1000',
+        'history' => 'nullable|array|max:20',
+        'history.*.role' => 'required|in:user,assistant',
+        'history.*.content' => 'required|string|max:3000',
+    ]);
 
-        try {
-            // 1. Guardrail: Pastikan pesan user menyebutkan minimal 1 bahan terdaftar di master database
-            $detectedRegistered = $this->extractRegisteredIngredients($validated['message']);
+    $apiKey = config('services.groq.key');
 
-            if (empty($detectedRegistered)) {
-                $rejectReply = "Maaf, **RecipeMate AI** hanya dapat memberikan rekomendasi masakan berdasarkan **daftar bahan makanan** yang kamu miliki di dapur. Silakan sebutkan bahan-bahan apa saja yang tersedia ya! 🍳";
+    if (!$apiKey) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Groq API Key belum dikonfigurasi.',
+        ], 500);
+    }
 
-                $this->recordChatLog($validated['message'], '[Ditolak Guardrail] ' . $rejectReply);
+    try {
+        $databaseContext = $this->buildDatabaseContext();
 
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Validasi input berhasil.',
-                    'data' => [
-                        'reply' => $rejectReply,
-                        'matched_recipes' => [],
-                    ],
-                ]);
-            }
+        $systemPrompt = $this->buildStrictSystemPrompt(
+            $databaseContext
+        );
 
-            // 2. Cek apakah ada resep di katalog database yang bahan utamanya benar-benar dimiliki user
-            $matchedRecipes = $this->findMatchingCatalogRecipes($validated['message'], $detectedRegistered);
+        $messages = $this->formatConversationPayload(
+            $systemPrompt,
+            $validated['history'] ?? [],
+            $validated['message']
+        );
 
-            if (!empty($matchedRecipes)) {
-                $count = count($matchedRecipes);
-                $catalogReply = "Kami menemukan **{$count} resep di katalog RecipeMate** yang sesuai dengan bahan yang kamu miliki:";
-
-                $titles = collect($matchedRecipes)->pluck('title')->implode(', ');
-                $this->recordChatLog($validated['message'], "[Katalog Cocok: {$titles}]");
-
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Resep katalog ditemukan.',
-                    'data' => [
-                        'reply' => $catalogReply,
-                        'matched_recipes' => $matchedRecipes,
-                    ],
-                ]);
-            }
-
-            // 3. Jika bahan valid tetapi belum ada resep yang cocok di katalog -> Generate via Groq AI
-            $apiKey = config('services.groq.key');
-
-            if (!$apiKey) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Groq API Key belum dikonfigurasi.',
-                ], 500);
-            }
-
-            $databaseContext = $this->buildDatabaseContext();
-            $systemPrompt = $this->buildStrictSystemPrompt($databaseContext);
-            $messages = $this->formatConversationPayload(
-                $systemPrompt,
-                $validated['history'] ?? [],
-                $validated['message']
-            );
-
-            $response = Http::withToken($apiKey)
-                ->timeout(90)
-                ->post('https://api.groq.com/openai/v1/chat/completions', [
-                    'model' => 'openai/gpt-oss-20b',
-                    'messages' => $messages,
-                    'temperature' => 0.3,
-                ]);
-
-            if ($response->failed()) {
-                Log::error('Groq Chat Error', [
-                    'status' => $response->status(),
-                    'response' => $response->json(),
-                ]);
-
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Gagal mendapatkan jawaban dari AI.',
-                ], 502);
-            }
-
-            $answer = $response->json('choices.0.message.content');
-
-            if (!$answer) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'AI tidak memberikan jawaban.',
-                ], 502);
-            }
-
-            $this->recordChatLog($validated['message'], $answer);
-
-            return response()->json([
-                'success' => true,
-                'message' => 'AI berhasil memberikan jawaban.',
-                'data' => [
-                    'reply' => $answer,
-                    'matched_recipes' => [],
-                ],
+        $response = Http::withToken($apiKey)
+            ->timeout(90)
+            ->post('https://api.groq.com/openai/v1/chat/completions', [
+                'model' => 'openai/gpt-oss-20b',
+                'messages' => $messages,
+                'temperature' => 0.4,
             ]);
-        } catch (\Throwable $e) {
-            Log::error('RecipeMate Chat Error', [
-                'message' => $e->getMessage(),
+
+        if ($response->failed()) {
+            Log::error('Groq Chat Error', [
+                'status' => $response->status(),
+                'response' => $response->json(),
             ]);
 
             return response()->json([
                 'success' => false,
-                'message' => 'Terjadi kesalahan saat menghubungi AI.',
-            ], 500);
+                'message' => 'Gagal mendapatkan jawaban dari AI.',
+            ], 502);
         }
+
+        $answer = $response->json(
+            'choices.0.message.content'
+        );
+
+        if (!$answer) {
+            return response()->json([
+                'success' => false,
+                'message' => 'AI tidak memberikan jawaban.',
+            ], 502);
+        }
+
+        // Memeriksa apakah jawaban merupakan penolakan guardrail.
+        $isRejected = str_contains(
+            $answer,
+            '[GUARDRAIL_REJECTED]'
+        );
+
+        // Menghapus penanda agar tidak tampil di chat pengguna.
+        $cleanAnswer = trim(str_replace(
+            '[GUARDRAIL_REJECTED]',
+            '',
+            $answer
+        ));
+
+        // Menyimpan interaksi AI ke database.
+        AiLog::create([
+            'user_id' => auth('sanctum')->user()?->id,
+            'prompt_bahan' => $validated['message'],
+            'status_validasi' => $isRejected
+                ? 'rejected'
+                : 'accepted',
+            'alasan_penolakan' => $isRejected
+                ? 'Input tidak memenuhi aturan guardrail.'
+                : null,
+            'status_pemrosesan' => 'success',
+            'response_preview' => mb_strimwidth(
+                $cleanAnswer,
+                0,
+                180,
+                '...'
+            ),
+        ]);
+
+        // Mempertahankan pencatatan Cache yang lama.
+        $logs = Cache::get('ai_chat_logs', []);
+
+        array_unshift($logs, [
+            'prompt' => $validated['message'],
+            'reply' => mb_strimwidth($cleanAnswer, 0, 180, '...'),
+            'time' => now()->format('d M Y H:i'),
+        ]);
+
+        Cache::put(
+            'ai_chat_logs',
+            array_slice($logs, 0, 50),
+            now()->addDays(30)
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'AI berhasil memberikan jawaban.',
+            'data' => [
+                'reply' => $cleanAnswer,
+            ],
+        ]);
+
+    } catch (\Throwable $e) {
+        Log::error('RecipeMate Chat Error', [
+            'message' => $e->getMessage(),
+        ]);
+
+        return response()->json([
+            'success' => false,
+            'message' => 'Terjadi kesalahan saat menghubungi AI.',
+        ], 500);
     }
+}
+
 
     /**
      * Membuat draft resep menggunakan AI khusus Admin.
+     * Draft belum disimpan ke database.
      */
     public function generateDraft(Request $request): JsonResponse
     {
@@ -162,8 +178,13 @@ class GenerateRecipeController extends Controller
                 ], 422);
             }
 
-            $categoryCatalog = $categories->toJson(JSON_UNESCAPED_UNICODE);
-            $ingredientCatalog = $ingredients->toJson(JSON_UNESCAPED_UNICODE);
+            $categoryCatalog = $categories->toJson(
+                JSON_UNESCAPED_UNICODE
+            );
+
+            $ingredientCatalog = $ingredients->toJson(
+                JSON_UNESCAPED_UNICODE
+            );
 
             $systemPrompt = <<<PROMPT
 Kamu adalah asisten pembuat draft resep untuk aplikasi RecipeMate.
@@ -222,7 +243,8 @@ PROMPT;
                         ],
                         [
                             'role' => 'user',
-                            'content' => 'Buatkan draft resep: ' . $validated['idea'],
+                            'content' => 'Buatkan draft resep: '
+                                . $validated['idea'],
                         ],
                     ],
                     'temperature' => 0.3,
@@ -244,9 +266,15 @@ PROMPT;
                 ], 502);
             }
 
-            $content = $response->json('choices.0.message.content');
+            $content = $response->json(
+                'choices.0.message.content'
+            );
 
             if (!is_string($content) || trim($content) === '') {
+                Log::error('Groq returned empty recipe draft content', [
+                    'response' => $response->json(),
+                ]);
+
                 return response()->json([
                     'success' => false,
                     'message' => 'AI tidak menghasilkan isi draft resep.',
@@ -256,26 +284,51 @@ PROMPT;
             $draft = json_decode($content, true);
 
             if (json_last_error() !== JSON_ERROR_NONE || !is_array($draft)) {
+                Log::error('Invalid Groq Recipe Draft JSON', [
+                    'content' => $content,
+                    'json_error' => json_last_error_msg(),
+                ]);
+
                 return response()->json([
                     'success' => false,
                     'message' => 'Format JSON dari AI tidak valid.',
                 ], 502);
             }
 
-            $requiredFields = ['title', 'instructions', 'category_id', 'ingredients'];
+            // Memeriksa kelengkapan struktur draft.
+            $requiredFields = [
+                'title',
+                'instructions',
+                'category_id',
+                'ingredients',
+            ];
+
             $missingFields = [];
 
             foreach ($requiredFields as $field) {
-                if (!array_key_exists($field, $draft) || $draft[$field] === null || $draft[$field] === '') {
+                if (
+                    !array_key_exists($field, $draft) ||
+                    $draft[$field] === null ||
+                    $draft[$field] === ''
+                ) {
                     $missingFields[] = $field;
                 }
             }
 
-            if (!is_array($draft['ingredients'] ?? null) || empty($draft['ingredients'])) {
+            if (
+                !is_array($draft['ingredients'] ?? null) ||
+                empty($draft['ingredients'])
+            ) {
                 $missingFields[] = 'ingredients (kosong atau bukan array)';
             }
 
             if (!empty($missingFields)) {
+                Log::warning('Incomplete Groq Recipe Draft', [
+                    'missing_fields' => $missingFields,
+                    'received_keys' => array_keys($draft),
+                    'received_content' => $content,
+                ]);
+
                 return response()->json([
                     'success' => false,
                     'message' => 'Struktur draft dari AI tidak lengkap.',
@@ -283,15 +336,24 @@ PROMPT;
                 ], 502);
             }
 
-            $category = $categories->firstWhere('id', (int) $draft['category_id']);
+            // Memastikan kategori tersedia di database.
+            $category = $categories->firstWhere(
+                'id',
+                (int) $draft['category_id']
+            );
 
             if (!$category) {
+                Log::warning('Invalid Recipe Draft Category', [
+                    'category_id' => $draft['category_id'],
+                ]);
+
                 return response()->json([
                     'success' => false,
                     'message' => 'AI memilih kategori yang tidak tersedia.',
                 ], 502);
             }
 
+            // Memastikan seluruh bahan tersedia di database.
             $matchedIngredients = [];
 
             foreach ($draft['ingredients'] as $item) {
@@ -301,15 +363,26 @@ PROMPT;
                     !isset($item['quantity']) ||
                     !isset($item['unit'])
                 ) {
+                    Log::warning('Invalid Recipe Draft Ingredient Format', [
+                        'ingredient_item' => $item,
+                    ]);
+
                     return response()->json([
                         'success' => false,
                         'message' => 'Format bahan dari AI tidak valid.',
                     ], 502);
                 }
 
-                $ingredient = $ingredients->firstWhere('id', (int) $item['ingredient_id']);
+                $ingredient = $ingredients->firstWhere(
+                    'id',
+                    (int) $item['ingredient_id']
+                );
 
                 if (!$ingredient) {
+                    Log::warning('Invalid Recipe Draft Ingredient ID', [
+                        'ingredient_id' => $item['ingredient_id'],
+                    ]);
+
                     return response()->json([
                         'success' => false,
                         'message' => 'AI memilih bahan yang tidak tersedia.',
@@ -344,6 +417,7 @@ PROMPT;
                     'servings' => $draft['servings'] ?? null,
                 ],
             ]);
+
         } catch (\Throwable $e) {
             Log::error('Recipe Draft Error', [
                 'message' => $e->getMessage(),
@@ -358,209 +432,106 @@ PROMPT;
         }
     }
 
-    /**
-     * Mengekstrak bahan terdaftar dari pesan user (validasi guardrail).
-     */
-    private function extractRegisteredIngredients(string $message): array
-    {
-        $normalizedMessage = strtolower($message);
-        $registeredIngredients = Ingredient::pluck('name');
-
-        $stopWords = [
-            'daging', 'fillet', 'merah', 'putih', 'keriting', 'bubuk',
-            'cair', 'full', 'cream', 'pasir', 'goreng', 'manis', 'tiram', 'daun',
-        ];
-
-        $synonyms = [
-            'nasi' => 'beras',
-        ];
-
-        foreach ($synonyms as $alias => $canonical) {
-            if (str_contains($normalizedMessage, $alias)) {
-                $normalizedMessage .= ' ' . $canonical;
-            }
-        }
-
-        $foundWithPositions = [];
-
-        foreach ($registeredIngredients as $ingredient) {
-            $fullIng = strtolower(trim($ingredient));
-            if ($fullIng === '') {
-                continue;
-            }
-
-            $pos = strpos($normalizedMessage, $fullIng);
-            if ($pos !== false) {
-                $foundWithPositions[$fullIng] = $pos;
-                continue;
-            }
-
-            $words = preg_split('/\s+/', $fullIng);
-            foreach ($words as $word) {
-                if (strlen($word) >= 4 && !in_array($word, $stopWords, true)) {
-                    $wordPos = strpos($normalizedMessage, $word);
-                    if ($wordPos !== false) {
-                        $foundWithPositions[$word] = $wordPos;
-                    }
-                }
-            }
-        }
-
-        asort($foundWithPositions);
-
-        return array_keys($foundWithPositions);
-    }
-
-    
-    private function findMatchingCatalogRecipes(string $rawMessage, array $detectedRegistered): array
-    {
-        $normalizedUserMessage = strtolower($rawMessage);
-        if (str_contains($normalizedUserMessage, 'nasi')) {
-            $normalizedUserMessage .= ' beras';
-        }
-
-        // Daftar bumbu & saus pelengkap (tidak dianggap bahan utama)
-        $seasoningsAndSauces = [
-            'bawang putih', 'bawang merah', 'bawang',
-            'cabai merah keriting', 'cabai merah', 'cabai rawit', 'cabai', 'cabe',
-            'kecap manis', 'kecap', 'saus tiram', 'saus',
-            'garam', 'gula pasir', 'gula', 'merica', 'lada',
-            'minyak goreng', 'minyak', 'air', 'daun bawang',
-        ];
-
-        // Daftar bahan utama katalog (protein, karbohidrat, sayuran, dairy)
-        $mainCatalogIngredients = [
-            'ayam', 'udang', 'telur', 'tahu', 'tempe',
-            'beras', 'nasi', 'wortel', 'susu', 'cokelat', 'ikan', 'sapi',
-        ];
-
-        // Bahan utama apa saja yang disebutkan user di dalam pesannya
-        $userMainIngredients = array_values(array_filter(
-            $mainCatalogIngredients,
-            fn ($item) => str_contains($normalizedUserMessage, $item)
-        ));
-
-        // Jika user sama sekali tidak menyebut bahan utama apa pun (hanya bumbu/saus),
-        // jangan cocokkan dengan resep katalog agar tidak asal tebak
-        if (empty($userMainIngredients)) {
-            return [];
-        }
-
-        return Recipe::with(['category', 'ingredientsList'])
-            ->get()
-            ->map(function ($recipe) use ($userMainIngredients, $detectedRegistered, $seasoningsAndSauces) {
-                $pivotNames = $recipe->ingredientsList->pluck('name')->implode(' ');
-                $searchableText = strtolower(
-                    $recipe->title . ' ' . $pivotNames . ' ' . ($recipe->ingredients ?? '')
-                );
-
-                // Ubah "telur ayam" menjadi "telur" agar tidak salah terbaca sebagai daging "ayam"
-                $searchableText = str_replace('telur ayam', 'telur', $searchableText);
-                if (str_contains($searchableText, 'nasi')) {
-                    $searchableText .= ' beras';
-                }
-
-                // Hitung berapa bahan utama milik user yang ada di resep ini
-                $matchedMainCount = 0;
-                foreach ($userMainIngredients as $mainIng) {
-                    if (str_contains($searchableText, $mainIng)) {
-                        $matchedMainCount++;
-                    }
-                }
-
-                // Hitung juga bonus bumbu/pelengkap yang cocok
-                $bonusSeasoningCount = 0;
-                foreach ($detectedRegistered as $regIng) {
-                    if (in_array($regIng, $seasoningsAndSauces, true) && str_contains($searchableText, $regIng)) {
-                        $bonusSeasoningCount++;
-                    }
-                }
-
-                return [
-                    'main_score' => $matchedMainCount,
-                    'bonus_score' => $bonusSeasoningCount,
-                    'recipe' => $recipe,
-                ];
-            })
-            // Wajib cocok minimal 1 BAHAN UTAMA milik user (bukan sekadar kecap/cabai/bawang)
-            ->filter(fn ($item) => $item['main_score'] >= 1)
-            ->sortByDesc(fn ($item) => ($item['main_score'] * 100) + $item['bonus_score'])
-            ->take(2)
-            ->map(function ($item) {
-                $recipe = $item['recipe'];
-                $cleanDescription = html_entity_decode(
-                    strip_tags($recipe->description ?? ''),
-                    ENT_QUOTES,
-                    'UTF-8'
-                );
-
-                $imageUrl = $recipe->image;
-                if ($imageUrl && !str_starts_with($imageUrl, 'http')) {
-                    $cleanPath = ltrim($imageUrl, '/');
-                    if (str_starts_with($cleanPath, 'images/') || str_starts_with($cleanPath, 'storage/')) {
-                        $imageUrl = url($cleanPath);
-                     } else {
-                        $imageUrl = url('storage/' . $cleanPath);
-                    }
-                }
-
-
-                return [
-                    'id' => $recipe->id,
-                    'title' => $recipe->title,
-                    'slug' => $recipe->slug,
-                    'description' => trim($cleanDescription),
-                    'image' => $imageUrl,
-                    'category' => $recipe->category->name ?? 'Umum',
-                ];
-            })
-            ->values()
-            ->toArray();
-    }
-
-    /**
-     * Mencatat riwayat interaksi AI ke Cache untuk ditampilkan di halaman Riwayat AI Admin.
-     */
-    private function recordChatLog(string $prompt, string $reply): void
-    {
-        $logs = Cache::get('ai_chat_logs', []);
-
-        array_unshift($logs, [
-            'prompt' => $prompt,
-            'reply' => mb_strimwidth($reply, 0, 180, '...'),
-            'time' => now()->format('d M Y H:i'),
-        ]);
-
-        Cache::put(
-            'ai_chat_logs',
-            array_slice($logs, 0, 50),
-            now()->addDays(30)
-        );
-    }
-
     private function buildDatabaseContext(): string
     {
         $ingredients = Ingredient::pluck('name')->implode(', ');
 
+        $recipes = Recipe::with(['category', 'ingredientsList'])
+            ->get()
+            ->map(function ($recipe) {
+                $ingredientList = $recipe->ingredientsList
+                    ->pluck('name')
+                    ->implode(', ');
+
+                $finalIngredients = $ingredientList
+                    ?: ($recipe->ingredients ?? '-');
+
+                $categoryName = $recipe->category->name ?? 'Umum';
+
+                return "- **{$recipe->title}** "
+                    . "[Kategori: {$categoryName}] "
+                    . "| Bahan: {$finalIngredients}";
+            })
+            ->implode("\n");
+
         return "DAFTAR MASTER BAHAN DI DATABASE:\n"
-            . ($ingredients ?: 'Belum ada data bahan.');
+            . ($ingredients ?: 'Belum ada data bahan.')
+            . "\n\nDAFTAR RESEP TERSEDIA DI DATABASE RECIPEMATE:\n"
+            . ($recipes ?: 'Belum ada data resep.');
     }
 
-    private function buildStrictSystemPrompt(string $databaseContext): string
-    {
-        return <<<PROMPT
+    
+private function buildStrictSystemPrompt(
+    string $databaseContext
+): string {
+    return <<<PROMPT
 Kamu adalah asisten memasak resmi untuk aplikasi RecipeMate.
 
 ATURAN UTAMA:
-1. Pengguna telah memasukkan daftar bahan makanan yang tersedia di dapurnya.
-2. Susun 1-2 ide masakan praktis dan lezat yang hanya menggunakan bahan-bahan yang disebutkan pengguna tersebut (ditambah bumbu dasar dapur wajar seperti garam, gula, air, dan minyak goreng).
-3. Jangan merespons topik di luar memasak atau permintaan resep tanpa bahan.
-4. Gunakan bahasa Indonesia yang ramah, ringkas, dan terstruktur menggunakan Markdown (judul masakan, daftar bahan, dan langkah memasak).
 
-=== DATA MASTER BAHAN RECIPEMATE ===
+1. VALIDASI INPUT DAN GUARDRAIL:
+- Terima pesan pengguna yang menyebutkan satu atau lebih bahan
+  makanan, baik bahan utama, sayuran, lauk, maupun bumbu.
+- Contoh input VALID:
+  "Aku punya tempe dan sayur buncis."
+  "Ada telur, nasi, dan kecap di rumah."
+  "Saya punya ayam, wortel, dan kentang."
+  "Di kulkas ada tahu dan bayam."
+- Kata-kata seperti "aku punya", "tersedia", "ada di rumah",
+  dan "di kulkas ada" merupakan cara pengguna menyebutkan bahan.
+- Jangan mewajibkan pengguna menggunakan nama bahan yang persis
+  sama dengan katalog database.
+- Jika pengguna menyebutkan bahan yang tidak ada di katalog,
+  tetap terima bahan tersebut dan berikan ide masakan yang sesuai.
+- Tolak hanya jika pesan benar-benar tidak berkaitan dengan
+  bahan makanan atau memasak, atau hanya meminta nama resep
+  tanpa menyebutkan bahan yang dimiliki.
+- Pertanyaan lanjutan yang masih berhubungan dengan resep
+  sebelumnya harus tetap diterima.
+- Jika menolak permintaan, wajib sertakan penanda
+  [GUARDRAIL_REJECTED] di awal jawaban.
+- Jangan sertakan penanda tersebut pada jawaban yang diterima.
+
+Format penolakan:
+
+[GUARDRAIL_REJECTED]
+Maaf, **RecipeMate AI** hanya dapat memberikan rekomendasi masakan
+berdasarkan daftar bahan makanan yang kamu miliki di dapur.
+Silakan sebutkan bahan-bahan yang tersedia ya!
+
+2. INTEGRASI DATABASE:
+- Gunakan database RecipeMate sebagai referensi utama.
+- Cocokkan bahan pengguna dengan resep dalam database.
+- Jika ada resep yang cocok sebagian atau seluruhnya,
+  prioritaskan resep tersebut.
+- Berikan label [Tersedia di Katalog RecipeMate].
+- Sebutkan bahan yang cocok dan bahan tambahan yang diperlukan.
+- Jika tidak ada resep yang cocok, jangan menolak pengguna.
+  Berikan 1-2 ide masakan praktis berdasarkan bahan yang disebutkan.
+- Bumbu dasar seperti garam, gula, air, dan minyak boleh ditambahkan.
+- Jangan mengklaim resep tersedia di katalog jika tidak ditemukan
+  dalam database.
+
+3. KONSISTENSI PERCAKAPAN:
+- Gunakan riwayat percakapan untuk memahami konteks.
+- Jika pengguna bertanya "bagaimana cara memasaknya?",
+  "berapa lama memasaknya?", atau pertanyaan lanjutan lainnya,
+  hubungkan dengan bahan dan resep yang dibahas sebelumnya.
+- Jangan meminta pengguna mengulang daftar bahan jika konteksnya
+  sudah tersedia dalam riwayat percakapan.
+
+4. FORMAT JAWABAN:
+- Gunakan bahasa Indonesia yang ramah dan mudah dipahami.
+- Jawaban ringkas dan terstruktur menggunakan Markdown.
+- Jika memberikan resep, sertakan:
+  nama masakan, bahan-bahan, dan langkah memasak.
+- Sesuaikan resep dengan bahan yang benar-benar disebutkan pengguna.
+
+=== DATA DATABASE RECIPEMATE ===
 {$databaseContext}
 PROMPT;
-    }
+}
+
 
     private function formatConversationPayload(
         string $systemPrompt,
