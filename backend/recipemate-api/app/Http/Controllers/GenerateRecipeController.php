@@ -2,187 +2,143 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Ingredient;
+use App\Models\Recipe;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 
 class GenerateRecipeController extends Controller
 {
-    public function generate(Request $request)
+    /**
+     * Endpoint utama: Generate rekomendasi resep HANYA berdasarkan bahan yang diinput user
+     * dan terintegrasi dengan data resep & bahan di database RecipeMate.
+     */
+    public function generate(Request $request): JsonResponse
     {
-        $apiKey = config('services.groq.key');
-
-        if (!$apiKey) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Groq API Key belum dikonfigurasi.',
-            ], 500);
-        }
-
-        // Mode 1: Chat Interaktif (kode terbaru temanmu)
-        if ($request->has('message')) {
-            $validated = $request->validate([
-                'message' => 'required|string|max:1000',
-                'history' => 'nullable|array|max:20',
-                'history.*.role' => 'required|in:user,assistant',
-                'history.*.content' => 'required|string|max:3000',
-            ]);
-
-            $messages = [
-                [
-                    'role' => 'system',
-                    'content' => 'Kamu adalah RecipeMate AI, asisten memasak yang ramah dan membantu. Gunakan bahasa Indonesia yang natural. Tugasmu membantu pengguna menemukan resep berdasarkan bahan yang tersedia, menjelaskan cara memasak, memberikan alternatif bahan, dan menjawab pertanyaan seputar masakan. Jika pengguna menyebutkan bahan makanan, berikan rekomendasi resep yang sesuai. Jawablah pertanyaan lanjutan dengan memperhatikan riwayat percakapan. Jangan mengarang informasi yang tidak relevan. Jika pengguna bertanya di luar topik memasak atau resep, arahkan kembali dengan sopan ke topik tersebut. Gunakan format teks biasa yang mudah dibaca, bukan JSON.'
-                ],
-            ];
-
-            foreach ($validated['history'] ?? [] as $message) {
-                $messages[] = [
-                    'role' => $message['role'],
-                    'content' => $message['content'],
-                ];
-            }
-
-            $messages[] = [
-                'role' => 'user',
-                'content' => $validated['message'],
-            ];
-
-            try {
-                $response = Http::withToken($apiKey)
-                    ->timeout(90)
-                    ->post('https://api.groq.com/openai/v1/chat/completions', [
-                        'model' => 'openai/gpt-oss-20b',
-                        'messages' => $messages,
-                        'temperature' => 0.7,
-                    ]);
-
-                if ($response->failed()) {
-                    Log::error('Groq Chat Error', [
-                        'status' => $response->status(),
-                        'response' => $response->json(),
-                    ]);
-
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Gagal mendapatkan jawaban dari AI.',
-                        'error' => $response->json('error.message'),
-                    ], 502);
-                }
-
-                $answer = $response->json('choices.0.message.content');
-
-                if (!$answer) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'AI tidak memberikan jawaban.',
-                    ], 502);
-                }
-
-                // Catat log ringkas untuk halaman Admin Riwayat AI
-                $logs = Cache::get('ai_chat_logs', []);
-                array_unshift($logs, [
-                    'prompt' => $validated['message'],
-                    'reply' => mb_strimwidth($answer, 0, 180, '...'),
-                    'time' => now()->format('d M Y H:i'),
-                ]);
-                Cache::put('ai_chat_logs', array_slice($logs, 0, 50), now()->addDays(30));
-
-                return response()->json([
-                    'success' => true,
-                    'message' => 'AI berhasil memberikan jawaban.',
-                    'data' => [
-                        'reply' => $answer,
-                    ],
-                ]);
-            } catch (\Throwable $e) {
-                Log::error('RecipeMate Chat Error: ' . $e->getMessage());
-
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Terjadi kesalahan saat menghubungi AI.',
-                ], 500);
-            }
-        }
-
-        // Mode 2: Fallback Generate Resep JSON (kode lamamu)
         $validated = $request->validate([
-            'ingredients' => 'required|string|max:1000',
+            'message' => 'required|string|max:1000',
+            'history' => 'nullable|array',
+            'history.*.role' => 'required_with:history|string|in:user,assistant',
+            'history.*.content' => 'required_with:history|string',
         ]);
 
-        try {
-            $response = Http::withToken($apiKey)
-                ->timeout(90)
-                ->post('https://api.groq.com/openai/v1/chat/completions', [
-                    'model' => 'openai/gpt-oss-20b',
-                    'messages' => [
-                        [
-                            'role' => 'system',
-                            'content' => 'Kamu adalah AI chef untuk aplikasi RecipeMate. Buat satu resep masakan berdasarkan bahan yang diberikan pengguna. Gunakan bahasa Indonesia. Kembalikan hanya JSON valid tanpa markdown dengan struktur: {"title":"nama resep","description":"deskripsi singkat","ingredients":["takaran dan nama bahan"],"instructions":["langkah memasak"],"cooking_time":20,"servings":2}. cooking_time harus angka dalam menit dan servings berupa angka. Gunakan bahan yang tersedia sebagai bahan utama. Boleh menambahkan bumbu dasar yang wajar. Jangan membuat resep yang tidak berkaitan dengan bahan pengguna.'
-                        ],
-                        [
-                            'role' => 'user',
-                            'content' => 'Buatkan satu resep dari bahan berikut: '
-                                . $validated['ingredients']
-                                . '. Kembalikan hasil dalam format JSON yang valid.'
-                        ],
-                    ],
-                    'temperature' => 0.5,
-                    'response_format' => [
-                        'type' => 'json_object',
-                    ],
-                ]);
+        // 1. Ambil konteks data nyata dari database MySQL (RAG ringan)
+        $databaseContext = $this->buildDatabaseContext();
 
-            if ($response->failed()) {
-                Log::error('Groq API Error', [
-                    'status' => $response->status(),
-                    'response' => $response->json(),
-                ]);
+        // 2. Susun system prompt ketat (hanya terima daftar bahan + prioritaskan database)
+        $systemPrompt = $this->buildStrictSystemPrompt($databaseContext);
 
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Gagal membuat resep menggunakan AI.',
-                    'error' => $response->json('error.message'),
-                ], 502);
-            }
+        // 3. Susun rangkaian pesan (System + History + Pesan Terbaru)
+        $messages = $this->formatConversationPayload(
+            $systemPrompt,
+            $validated['history'] ?? [],
+            $validated['message']
+        );
 
-            $output = $response->json('choices.0.message.content');
-            $cleanOutput = preg_replace('/^```(?:json)?\s*|\s*```$/m', '', trim($output));
-            $recipe = json_decode($cleanOutput, true);
-
-            if (
-                !is_array($recipe) ||
-                !isset(
-                    $recipe['title'],
-                    $recipe['description'],
-                    $recipe['ingredients'],
-                    $recipe['instructions'],
-                    $recipe['cooking_time'],
-                    $recipe['servings']
-                ) ||
-                !is_array($recipe['ingredients']) ||
-                !is_array($recipe['instructions'])
-            ) {
-                Log::warning('Raw AI Output Invalid:', ['output' => $output]);
-
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Format resep dari AI tidak valid.',
-                ], 502);
-            }
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Resep berhasil dibuat oleh AI.',
-                'data' => $recipe,
+        // 4. Kirim ke Groq API (model openai/gpt-oss-20b)
+        $response = Http::withToken(env('GROQ_API_KEY'))
+            ->timeout(30)
+            ->post('https://api.groq.com/openai/v1/chat/completions', [
+                'model' => 'openai/gpt-oss-20b',
+                'messages' => $messages,
+                'temperature' => 0.4,
             ]);
-        } catch (\Throwable $e) {
-            Log::error('Generate Recipe Error: ' . $e->getMessage());
 
+        if ($response->failed()) {
             return response()->json([
-                'success' => false,
-                'message' => 'Terjadi kesalahan saat menghubungi AI.',
-            ], 500);
+                'status' => 'error',
+                'message' => 'Gagal menghubungi layanan RecipeMate AI. Silakan coba beberapa saat lagi.',
+            ], 502);
         }
+
+        $reply = $response->json('choices.0.message.content', 'Maaf, tidak ada respons dari AI.');
+
+        return response()->json([
+            'status' => 'success',
+            'data' => [
+                'reply' => $reply,
+            ],
+        ]);
+    }
+
+    /**
+     * Mengambil daftar master bahan dan resep beserta relasi bahannya dari database.
+     */
+    private function buildDatabaseContext(): string
+    {
+        $ingredients = Ingredient::pluck('name')->implode(', ');
+
+        $recipes = Recipe::with(['category', 'ingredientsList'])
+            ->get()
+            ->map(function ($recipe) {
+                $ingredientList = $recipe->ingredientsList
+                    ->pluck('name')
+                    ->implode(', ');
+
+                $finalIngredients = $ingredientList ?: ($recipe->ingredients ?? '-');    
+                $categoryName = $recipe->category->name ?? 'Umum';
+                return "- **{$recipe->title}** [Kategori: {$categoryName}] | Bahan: {$finalIngredients}";
+            })
+            ->implode("\n");
+
+        return "DAFTAR MASTER BAHAN DI DATABASE:\n"
+            . ($ingredients ?: 'Belum ada data bahan.')
+            . "\n\nDAFTAR RESEP TERSEDIA DI DATABASE RECIPEMATE:\n"
+            . ($recipes ?: 'Belum ada data resep.');
+    }
+
+    /**
+     * Membangun instruksi ketat agar AI HANYA memproses input berupa daftar bahan
+     * dan memprioritaskan resep yang tersedia di database RecipeMate.
+     */
+    private function buildStrictSystemPrompt(string $databaseContext): string
+    {
+        return <<<PROMPT
+Kamu adalah asisten memasak resmi untuk aplikasi **RecipeMate**.
+
+TUGAS UTAMA & ATURAN KETAT (WAJIB DIPATUHI):
+1. **VALIDASI INPUT HANYA DARI BAHAN:**
+   - Kamu HANYA boleh memproses pesan jika pengguna menyebutkan **daftar bahan makanan** yang mereka miliki di dapur (contoh: "telur, bawang putih, kecap", "saya punya ayam dan kentang").
+   - Jika pengguna hanya meminta resep berdasarkan nama masakan TANPA menyebutkan daftar bahan yang dimiliki (contoh: "aku pengen buat ayam kecap", "cara masak rendang", "buatkan resep nasi goreng") atau bertanya di luar topik memasak, **TOLAK DENGAN SOPAN**.
+   - Format penolakan wajib:
+     "Maaf, **RecipeMate AI** hanya dapat memberikan rekomendasi masakan berdasarkan **daftar bahan makanan** yang kamu miliki di dapur. Silakan sebutkan bahan-bahan apa saja yang tersedia ya! 🍳"
+
+2. **INTEGRASI DATABASE RECIPEMATE (PRIORITAS UTAMA):**
+   - Gunakan data database RecipeMate di bawah ini sebagai rujukan utama.
+   - Cocokkan bahan yang disebutkan pengguna dengan **DAFTAR RESEP TERSEDIA DI DATABASE RECIPEMATE**.
+   - Jika ada resep di database kita yang cocok (sebagian atau seluruh bahannya sesuai), **WAJIB rekomendasikan resep dari database RecipeMate tersebut terlebih dahulu** dengan menandai label **[Tersedia di Katalog RecipeMate]**, sebutkan bahan yang cocok, serta bahan tambahan (jika ada) yang diperlukan.
+   - Jika tidak ada resep yang cocok di database kita, barulah kamu boleh menyusun 1–2 ide resep praktis menggunakan bahan-bahan yang disebutkan pengguna tersebut (dengan bumbu dasar dapur wajar seperti garam, gula, air, minyak).
+
+3. **FORMAT JAWABAN:**
+   - Gunakan bahasa Indonesia yang ramah, ringkas, dan terstruktur dengan Markdown (judul resep, daftar bahan, dan langkah singkat).
+
+=== DATA DATABASE RECIPEMATE ===
+{$databaseContext}
+PROMPT;
+    }
+
+    /**
+     * Menggabungkan system prompt, riwayat percakapan, dan pesan terbaru user.
+     */
+    private function formatConversationPayload(string $systemPrompt, array $history, string $latestMessage): array
+    {
+        $messages = [
+            ['role' => 'system', 'content' => $systemPrompt],
+        ];
+
+        foreach ($history as $item) {
+            $messages[] = [
+                'role' => $item['role'],
+                'content' => $item['content'],
+            ];
+        }
+
+        $messages[] = [
+            'role' => 'user',
+            'content' => $latestMessage,
+        ];
+
+        return $messages;
     }
 }

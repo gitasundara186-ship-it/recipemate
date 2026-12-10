@@ -79,8 +79,8 @@ export default function GenerateRecipe() {
           </h1>
 
           <p className="text-[#796653] max-w-2xl mx-auto">
-            Ceritakan bahan makanan yang kamu punya atau tanyakan apa saja
-            seputar resep dan memasak. Aku siap membantu!
+             Sebutkan <strong>bahan-bahan makanan</strong> yang tersedia di kulkas atau dapurmu.
+            RecipeMate AI akan mencocokkannya dengan katalog resep kami!
           </p>
         </div>
 
@@ -128,9 +128,9 @@ export default function GenerateRecipe() {
 
                 <div className="flex flex-wrap justify-center gap-2">
                   {[
-                    "Aku punya telur dan nasi",
-                    "Resep ayam yang mudah",
-                    "Menu sarapan sederhana",
+                    "Telur, nasi putih, dan bawang putih",
+                    "Daging sapi, santan, dan lengkuas",
+                    "Tahu, tempe, kecap manis, dan cabai",
                   ].map((suggestion) => (
                     <button
                       key={suggestion}
@@ -205,7 +205,7 @@ export default function GenerateRecipe() {
                     handleSend(e);
                   }
                 }}
-                placeholder="Tanyakan resep atau bahan makanan yang kamu punya..."
+                placeholder="Sebutkan bahan yang kamu punya (contoh: ayam, bawang bombay, kecap)..."
                 rows={2}
                 className="flex-1 bg-transparent resize-none outline-none text-sm text-[#4B3621] p-2"
               />
