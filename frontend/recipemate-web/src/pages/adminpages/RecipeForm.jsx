@@ -8,6 +8,7 @@ import { useNavigate } from "react-router-dom";
 import apiClient from "../../utils/apiClient";
 import toast from "react-hot-toast";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
+import RichTextEditor from "../../components/RichTextEditor";
 
 export default function RecipeForm() {
   useDocumentTitle(
@@ -32,7 +33,6 @@ export default function RecipeForm() {
   const [imageFile, setImageFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
 
-  // Mengambil daftar kategori.
   const { data: categories = [] } = useQuery({
     queryKey: ["categories"],
     queryFn: async () => {
@@ -42,7 +42,6 @@ export default function RecipeForm() {
     staleTime: 5 * 60 * 1000,
   });
 
-  // Mengambil master bahan makanan.
   const { data: masterIngredients = [] } = useQuery({
     queryKey: ["ingredients"],
     queryFn: async () => {
@@ -52,31 +51,23 @@ export default function RecipeForm() {
     staleTime: 5 * 60 * 1000,
   });
 
-  // Generate draft menggunakan AI khusus Admin.
+  // Generate draft AI
   const generateDraft = useMutation({
     mutationFn: async () => {
       const response = await apiClient.post(
         "/admin/generate-recipe-draft",
-        {
-          idea: recipeIdea.trim(),
-        }
+        { idea: recipeIdea.trim() }
       );
 
       return response.data;
     },
 
     onSuccess: (response) => {
-      console.log("Respons Generate Draft:", response);
-
-      // Respons sudah berupa JSON dari Laravel.
       const draft = response?.data;
 
       if (!response?.success || !draft) {
-        console.error("Draft tidak ditemukan:", response);
-
         toast.error(
-          response?.message ||
-            "Data draft dari AI tidak ditemukan."
+          response?.message || "Data draft dari AI tidak ditemukan."
         );
         return;
       }
@@ -103,23 +94,19 @@ export default function RecipeForm() {
     },
 
     onError: (error) => {
-      console.error(
-        "Generate Draft Error:",
-        error.response?.data || error
-      );
+      console.error(error.response?.data || error);
 
       toast.error(
         error.response?.data?.message ||
-          "Gagal membuat draft resep. Periksa koneksi dan konfigurasi AI."
+          "Gagal membuat draft resep."
       );
     },
   });
 
-  // Menyimpan resep.
+  // Simpan resep
   const addRecipe = useMutation({
     mutationFn: async (payload) => {
       const response = await apiClient.post("/recipes", payload);
-
       return response.data;
     },
 
@@ -133,10 +120,7 @@ export default function RecipeForm() {
     },
 
     onError: (error) => {
-      console.error(
-        "Add Recipe Error:",
-        error.response?.data || error
-      );
+      console.error(error.response?.data || error);
 
       toast.error(
         error.response?.data?.message ||
@@ -145,7 +129,6 @@ export default function RecipeForm() {
     },
   });
 
-  // Mengubah data formulir.
   const handleChange = (e) => {
     setFormData((prev) => ({
       ...prev,
@@ -153,7 +136,6 @@ export default function RecipeForm() {
     }));
   };
 
-  // Mengubah data bahan.
   const handleIngredientChange = (index, field, value) => {
     setRecipeIngredients((prev) =>
       prev.map((item, i) =>
@@ -176,7 +158,6 @@ export default function RecipeForm() {
     );
   };
 
-  // Menambahkan baris bahan baru.
   const addIngredientRow = () => {
     setRecipeIngredients((prev) => [
       ...prev,
@@ -189,14 +170,12 @@ export default function RecipeForm() {
     ]);
   };
 
-  // Menghapus bahan.
   const removeIngredientRow = (index) => {
     setRecipeIngredients((prev) =>
       prev.filter((_, i) => i !== index)
     );
   };
 
-  // Upload foto.
   const handleImageChange = (e) => {
     const file = e.target.files?.[0];
 
@@ -206,14 +185,11 @@ export default function RecipeForm() {
     }
   };
 
-  // Generate draft.
   const handleGenerateDraft = () => {
     if (generateDraft.isPending) return;
 
     if (!recipeIdea.trim()) {
-      toast.error(
-        "Masukkan ide atau nama masakan terlebih dahulu."
-      );
+      toast.error("Masukkan ide atau nama masakan terlebih dahulu.");
       return;
     }
 
@@ -221,16 +197,23 @@ export default function RecipeForm() {
       masterIngredients.length === 0 ||
       categories.length === 0
     ) {
-      toast.error(
-        "Data kategori atau master bahan belum tersedia."
-      );
+      toast.error("Data kategori atau master bahan belum tersedia.");
       return;
     }
 
     generateDraft.mutate();
   };
 
-  // Simpan resep.
+  // Mengambil teks dari HTML editor untuk validasi kosong
+  const hasEditorText = (html) => {
+    const plainText = html
+      .replace(/<[^>]*>/g, "")
+      .replace(/&nbsp;/g, " ")
+      .trim();
+
+    return plainText.length > 0;
+  };
+
   const handleSubmit = (e) => {
     e.preventDefault();
 
@@ -241,8 +224,18 @@ export default function RecipeForm() {
       return;
     }
 
+    if (!hasEditorText(formData.description)) {
+      toast.error("Deskripsi resep wajib diisi.");
+      return;
+    }
+
     if (!formData.category_id) {
       toast.error("Pilih kategori resep terlebih dahulu.");
+      return;
+    }
+
+    if (!hasEditorText(formData.instructions)) {
+      toast.error("Cara membuat wajib diisi.");
       return;
     }
 
@@ -259,9 +252,7 @@ export default function RecipeForm() {
     );
 
     if (incompleteIngredient) {
-      toast.error(
-        "Lengkapi nama bahan, jumlah, dan satuannya."
-      );
+      toast.error("Lengkapi nama bahan, jumlah, dan satuannya.");
       return;
     }
 
@@ -271,7 +262,6 @@ export default function RecipeForm() {
     payload.append("description", formData.description);
     payload.append("category_id", formData.category_id);
 
-    // Format teks untuk kompatibilitas data lama.
     const ingredientText = recipeIngredients
       .map(
         (item) =>
@@ -281,7 +271,6 @@ export default function RecipeForm() {
 
     payload.append("ingredients", ingredientText);
 
-    // Data relasi bahan untuk tabel recipe_ingredients.
     payload.append(
       "ingredient_items",
       JSON.stringify(
@@ -296,17 +285,11 @@ export default function RecipeForm() {
     payload.append("instructions", formData.instructions);
 
     if (formData.cooking_time) {
-      payload.append(
-        "cooking_time",
-        Number(formData.cooking_time)
-      );
+      payload.append("cooking_time", Number(formData.cooking_time));
     }
 
     if (formData.servings) {
-      payload.append(
-        "servings",
-        Number(formData.servings)
-      );
+      payload.append("servings", Number(formData.servings));
     }
 
     if (imageFile) {
@@ -329,11 +312,10 @@ export default function RecipeForm() {
         Tambahkan resep secara manual atau gunakan bantuan AI.
       </p>
 
-      {/* AI Recipe Generator */}
+      {/* AI Generator */}
       <div className="bg-[#FDF8F1] border border-[#E8D8C3] rounded-2xl p-5 mb-7">
         <h2 className="font-semibold text-[#4A3423] mb-2">
-          <span className="mr-2">✨</span>
-          Generate Draft dengan AI
+          ✨ Generate Draft dengan AI
         </h2>
 
         <p className="text-sm text-gray-600 mb-3">
@@ -413,13 +395,14 @@ export default function RecipeForm() {
             Deskripsi
           </label>
 
-          <textarea
-            name="description"
+          <RichTextEditor
             value={formData.description}
-            onChange={handleChange}
-            className={inputClass}
-            rows="3"
-            placeholder="Deskripsi singkat resep..."
+            onChange={(value) =>
+              setFormData((prev) => ({
+                ...prev,
+                description: value,
+              }))
+            }
           />
         </div>
 
@@ -549,20 +532,20 @@ export default function RecipeForm() {
           </div>
         </div>
 
-        {/* Instruksi */}
+        {/* Cara Membuat */}
         <div>
           <label className="block text-sm font-medium text-[#4A3423] mb-1.5">
             Cara Membuat
           </label>
 
-          <textarea
-            name="instructions"
+          <RichTextEditor
             value={formData.instructions}
-            onChange={handleChange}
-            required
-            className={inputClass}
-            rows="5"
-            placeholder="Masukkan langkah-langkah memasak..."
+            onChange={(value) =>
+              setFormData((prev) => ({
+                ...prev,
+                instructions: value,
+              }))
+            }
           />
         </div>
 

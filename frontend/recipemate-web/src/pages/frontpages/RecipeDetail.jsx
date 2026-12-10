@@ -1,8 +1,66 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
+import DOMPurify from "dompurify";
 import apiClient from "../../utils/apiClient";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
+
+// Memisahkan instruksi menjadi beberapa langkah
+function parseInstructions(instructions) {
+  if (!instructions) return [];
+
+  // Jika instruksi sudah berbentuk array
+  if (Array.isArray(instructions)) {
+    return instructions
+      .map((step) => String(step).trim())
+      .filter(Boolean);
+  }
+
+  // Membersihkan HTML
+  const temp = document.createElement("div");
+  temp.innerHTML = DOMPurify.sanitize(String(instructions));
+
+  // Jika sudah berbentuk HTML list
+  const htmlList = temp.querySelectorAll("ol, ul");
+
+  if (htmlList.length > 0) {
+    return Array.from(htmlList[0].querySelectorAll(":scope > li"))
+      .map((li) => li.textContent.trim())
+      .filter(Boolean);
+  }
+
+  const text = (temp.textContent || temp.innerText || "").trim();
+
+  if (!text) return [];
+
+  // Memisahkan berdasarkan nomor: 1. 2. 3. atau 1) 2) 3)
+  const regex = /(?:^|\s)(\d+)[.)]\s+/g;
+  const matches = [...text.matchAll(regex)];
+
+  if (
+    matches.length > 0 &&
+    text.slice(0, matches[0].index).trim() === ""
+  ) {
+    return matches
+      .map((match, index) => {
+        const start = match.index + match[0].length;
+
+        const end =
+          index + 1 < matches.length
+            ? matches[index + 1].index
+            : text.length;
+
+        return text.slice(start, end).trim();
+      })
+      .filter(Boolean);
+  }
+
+  // Jika tidak memiliki nomor, pisahkan berdasarkan baris
+  return text
+    .split(/\r?\n/)
+    .map((step) => step.trim())
+    .filter(Boolean);
+}
 
 export default function RecipeDetail() {
   const { slug } = useParams();
@@ -19,18 +77,33 @@ export default function RecipeDetail() {
     },
   });
 
-  useDocumentTitle(
-    recipe ? `${recipe.title} | RecipeMate` : "Memuat Resep... | RecipeMate",
-    recipe?.description || "Lihat bahan lengkap dan langkah memasak praktis di RecipeMate."
+  const cleanDescription = recipe?.description
+    ? DOMPurify.sanitize(recipe.description)
+    : "";
+
+  const cleanInstructions = recipe?.instructions
+    ? DOMPurify.sanitize(recipe.instructions)
+    : "";
+
+  const instructionSteps = parseInstructions(
+    recipe?.instructions
   );
+
+  useDocumentTitle(
+    recipe
+      ? `${recipe.title} | RecipeMate`
+      : "Memuat Resep... | RecipeMate",
+    recipe?.description
+      ? recipe.description.replace(/<[^>]*>/g, "").slice(0, 160)
+      : "Lihat bahan lengkap dan langkah memasak praktis di RecipeMate."
+  );
+
   // Dynamic SEO
   useEffect(() => {
     if (!recipe) return;
 
-    // Mengubah judul tab browser sesuai nama resep
     document.title = `${recipe.title} | RecipeMate`;
 
-    // Mengambil atau membuat meta description
     let metaDescription = document.querySelector(
       'meta[name="description"]'
     );
@@ -41,14 +114,13 @@ export default function RecipeDetail() {
       document.head.appendChild(metaDescription);
     }
 
-    // Mengubah deskripsi SEO sesuai resep
     metaDescription.setAttribute(
       "content",
-      recipe.description ||
-        `Lihat resep ${recipe.title} di RecipeMate.`
+      recipe.description
+        ? recipe.description.replace(/<[^>]*>/g, "").slice(0, 160)
+        : `Lihat resep ${recipe.title} di RecipeMate.`
     );
 
-    // Mengembalikan judul tab ketika meninggalkan halaman detail
     return () => {
       document.title = "RecipeMate";
     };
@@ -62,6 +134,7 @@ export default function RecipeDetail() {
       : `http://127.0.0.1:8000/storage/${image}`;
   };
 
+  // Mengolah daftar bahan
   const ingredients = (() => {
     if (!recipe) return [];
 
@@ -97,21 +170,6 @@ export default function RecipeDetail() {
     return [];
   })();
 
-  const instructions = (() => {
-    if (!recipe?.instructions) return [];
-
-    if (Array.isArray(recipe.instructions)) {
-      return recipe.instructions;
-    }
-
-    return recipe.instructions
-      .split(/\n|(?=\d+[.)]\s*)/)
-      .map((item) =>
-        item.replace(/^\d+[.)]\s*/, "").trim()
-      )
-      .filter(Boolean);
-  })();
-
   if (isLoading) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center text-[#796653]">
@@ -138,6 +196,14 @@ export default function RecipeDetail() {
   }
 
   const imageUrl = getImageUrl(recipe.image);
+
+  const richTextClass =
+    "text-sm leading-relaxed text-[#796653] " +
+    "[&_p]:mb-2 [&_p:last-child]:mb-0 " +
+    "[&_strong]:font-bold [&_em]:italic " +
+    "[&_u]:underline [&_s]:line-through " +
+    "[&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6 " +
+    "[&_li]:mb-1 [&_a]:text-[#96704F] [&_a]:underline";
 
   return (
     <div className="max-w-6xl mx-auto px-5 md:px-7 py-6">
@@ -173,10 +239,18 @@ export default function RecipeDetail() {
                 About This Recipe
               </h2>
 
-              <p className="text-sm leading-relaxed text-[#796653]">
-                {recipe.description ||
-                  "A delicious recipe to try at home."}
-              </p>
+              {cleanDescription ? (
+                <div
+                  className={richTextClass}
+                  dangerouslySetInnerHTML={{
+                    __html: cleanDescription,
+                  }}
+                />
+              ) : (
+                <p className="text-sm leading-relaxed text-[#796653]">
+                  A delicious recipe to try at home.
+                </p>
+              )}
             </div>
 
             {/* Cooking Information */}
@@ -247,22 +321,24 @@ export default function RecipeDetail() {
 
           {/* Instructions */}
           <section className="bg-white/60 border border-[#E8D8C3] rounded-xl p-4 flex-1">
-            <h2 className="text-base font-bold text-[#4B3621] mb-3">
+            <h2 className="text-base font-bold text-[#4B3621] mb-4">
               Instructions
             </h2>
 
-            {instructions.length > 0 ? (
+            {instructionSteps.length > 0 ? (
               <ol className="space-y-3">
-                {instructions.map((step, index) => (
+                {instructionSteps.map((step, index) => (
                   <li
                     key={index}
-                    className="flex items-start gap-3 text-sm text-[#796653] leading-relaxed"
+                    className="flex items-start gap-3"
                   >
-                    <span className="shrink-0 w-6 h-6 rounded-full bg-[#E8D8C3] text-[#76583D] flex items-center justify-center text-xs font-semibold">
+                    <span className="flex-shrink-0 w-8 h-8 rounded-full bg-[#E8D8C3] text-[#76583D] flex items-center justify-center text-sm font-medium">
                       {index + 1}
                     </span>
 
-                    <span className="pt-0.5">{step}</span>
+                    <p className="text-sm leading-relaxed text-[#796653] pt-1">
+                      {step}
+                    </p>
                   </li>
                 ))}
               </ol>
