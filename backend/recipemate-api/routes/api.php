@@ -42,6 +42,7 @@ Route::middleware(['auth:sanctum', 'admin'])->group(function () {
 
     Route::post('/ingredients', [IngredientController::class, 'store']);
     Route::delete('/ingredients/{id}', [IngredientController::class, 'destroy']);
+    Route::post('/admin/generate-recipe-draft', [GenerateRecipeController::class, 'generateDraft']);
 
     Route::get('/users', function () {
         return response()->json([
