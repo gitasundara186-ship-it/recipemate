@@ -10,6 +10,16 @@ import apiClient from "../../utils/apiClient";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
 
 export default function Dashboard() {
+  const stripHtml = (html) => {
+    if (!html) return "";
+
+    const doc = new DOMParser().parseFromString(html, "text/html");
+
+    return (doc.body.textContent || "")
+      .replace(/\u00a0/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  };
   const {
     searchTerm,
     setSearchTerm,
@@ -444,8 +454,8 @@ export default function Dashboard() {
                       {recipe.title}
                     </h3>
 
-                    <p className="text-sm text-[#796653] mt-2 line-clamp-3">
-                      {recipe.description || "Tidak ada deskripsi."}
+                    <p className="min-w-0 w-full text-sm text-[#796653] mt-2 line-clamp-3 break-words [overflow-wrap:anywhere]">
+                      {stripHtml(recipe.description) || "Tidak ada deskripsi."}
                     </p>
 
                     <Link

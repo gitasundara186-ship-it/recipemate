@@ -78,7 +78,7 @@ export default function RecipeDetail() {
   });
 
   const cleanDescription = recipe?.description
-    ? DOMPurify.sanitize(recipe.description)
+    ? DOMPurify.sanitize(recipe.description.replace(/&nbsp;/g, " "))
     : "";
 
   const cleanInstructions = recipe?.instructions

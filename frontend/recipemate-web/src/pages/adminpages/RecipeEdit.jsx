@@ -21,6 +21,7 @@ export default function RecipeEdit() {
     servings: "",
   });
 
+  const [editorReady, setEditorReady] = useState(false);
   const [imageFile, setImageFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
 
@@ -42,6 +43,8 @@ export default function RecipeEdit() {
 
   useEffect(() => {
     if (recipe) {
+      setEditorReady(false);
+
       setFormData({
         title: recipe.title || "",
         description: recipe.description || "",
@@ -59,6 +62,8 @@ export default function RecipeEdit() {
             : `http://127.0.0.1:8000/storage/${recipe.image}`
         );
       }
+
+      setEditorReady(true);
     }
   }, [recipe]);
 
@@ -187,7 +192,6 @@ export default function RecipeEdit() {
       </h1>
 
       <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Foto */}
         <div>
           <label className="block text-sm font-medium text-[#4A3423] mb-1.5">
             Foto Masakan
@@ -209,7 +213,6 @@ export default function RecipeEdit() {
           )}
         </div>
 
-        {/* Nama resep */}
         <div>
           <label className="block text-sm font-medium text-[#4A3423] mb-1.5">
             Nama Resep
@@ -225,24 +228,25 @@ export default function RecipeEdit() {
           />
         </div>
 
-        {/* Deskripsi */}
         <div>
           <label className="block text-sm font-medium text-[#4A3423] mb-1.5">
             Deskripsi
           </label>
 
-          <RichTextEditor
-            value={formData.description}
-            onChange={(value) =>
-              setFormData((prev) => ({
-                ...prev,
-                description: value,
-              }))
-            }
-          />
+          {editorReady && (
+            <RichTextEditor
+              key={`description-${recipe.id}`}
+              value={formData.description}
+              onChange={(value) =>
+                setFormData((prev) => ({
+                  ...prev,
+                  description: value,
+                }))
+              }
+            />
+          )}
         </div>
 
-        {/* Kategori */}
         <div>
           <label className="block text-sm font-medium text-[#4A3423] mb-1.5">
             Kategori
@@ -265,7 +269,6 @@ export default function RecipeEdit() {
           </select>
         </div>
 
-        {/* Bahan */}
         <div>
           <label className="block text-sm font-medium text-[#4A3423] mb-1.5">
             Bahan-bahan
@@ -281,24 +284,25 @@ export default function RecipeEdit() {
           />
         </div>
 
-        {/* Cara membuat */}
         <div>
           <label className="block text-sm font-medium text-[#4A3423] mb-1.5">
             Cara Membuat
           </label>
 
-          <RichTextEditor
-            value={formData.instructions}
-            onChange={(value) =>
-              setFormData((prev) => ({
-                ...prev,
-                instructions: value,
-              }))
-            }
-          />
+          {editorReady && (
+            <RichTextEditor
+              key={`instructions-${recipe.id}`}
+              value={formData.instructions}
+              onChange={(value) =>
+                setFormData((prev) => ({
+                  ...prev,
+                  instructions: value,
+                }))
+              }
+            />
+          )}
         </div>
 
-        {/* Waktu dan porsi */}
         <div className="grid grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-[#4A3423] mb-1.5">
@@ -331,7 +335,6 @@ export default function RecipeEdit() {
           </div>
         </div>
 
-        {/* Tombol */}
         <div className="flex gap-3 pt-2">
           <button
             type="submit"
