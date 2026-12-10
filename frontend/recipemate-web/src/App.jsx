@@ -20,7 +20,6 @@ import IngredientManage from "./pages/adminpages/Ingredients";
 import UserManage from "./pages/adminpages/UserManage";
 import AiHistory from "./pages/adminpages/AiHistory";
 
-// Hanya pengguna yang sudah login
 function RequireAuth() {
   const { isAuthenticated } = useAuth();
 
@@ -29,7 +28,6 @@ function RequireAuth() {
     : <Navigate to="/login" replace />;
 }
 
-// Hanya admin yang sudah login
 function RequireAdmin() {
   const { isAuthenticated, isAdmin } = useAuth();
 
@@ -47,29 +45,26 @@ function RequireAdmin() {
 export default function App() {
   return (
     <Routes>
-      {/* Halaman autentikasi */}
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
 
-      {/* Halaman publik */}
       <Route path="/" element={<MainLayout />}>
         <Route index element={<Dashboard />} />
-        <Route path="recipe/:id" element={<RecipeDetail />} />
+        <Route path="categories/:slug" element={<Dashboard />} />
+        <Route path="recipe/:slug" element={<RecipeDetail />} />
         <Route path="generate" element={<GenerateRecipe />} />
 
-        {/* Favorit hanya untuk pengguna yang login */}
         <Route element={<RequireAuth />}>
           <Route path="favorites" element={<Favorites />} />
         </Route>
       </Route>
 
-      {/* Halaman admin hanya untuk admin */}
       <Route element={<RequireAdmin />}>
         <Route path="/admin" element={<AdminLayout />}>
           <Route path="dashboard" element={<AdminDashboard />} />
           <Route path="recipes" element={<RecipeList />} />
           <Route path="recipes/create" element={<RecipeForm />} />
-          <Route path="recipes/edit/:id" element={<RecipeEdit />} />
+          <Route path="recipes/edit/:slug" element={<RecipeEdit />} />
           <Route path="categories" element={<CategoryManage />} />
           <Route path="ingredients" element={<IngredientManage />} />
           <Route path="users" element={<UserManage />} />

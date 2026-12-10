@@ -1,4 +1,5 @@
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import useRecipeStore from "../../store/useRecipeStore";
@@ -14,21 +15,44 @@ export default function Dashboard() {
     setSearchTerm,
     selectedCategory,
     setSelectedCategory,
-    resetFilters,
   } = useRecipeStore();
 
-  useDocumentTitle(
-    selectedCategory
-      ? `Resep ${selectedCategory} | RecipeMate`
-      : "RecipeMate - Good Food, Good Mood",
-    "Temukan inspirasi masakan rumahan setiap hari berdasarkan kategori bahan makanan atau tanya asisten AI RecipeMate."
-  );
+  const { slug } = useParams();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const { recipes, isLoading, error } = useRecipes();
   const { user, isAuthenticated } = useAuth();
 
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
+  // Mengambil daftar kategori dari database
+  const {
+    data: categoriesResponse,
+    isLoading: categoriesLoading,
+  } = useQuery({
+    queryKey: ["categories"],
+    queryFn: async () => {
+      const response = await apiClient.get("/categories");
+      return response.data;
+    },
+  });
+
+  const categoryList = categoriesResponse?.data || [];
+
+  const currentCategory = categoryList.find(
+    (category) => category.slug === slug
+  );
+
+  // Menyesuaikan kategori yang dipilih dengan URL
+  useEffect(() => {
+    setSelectedCategory(currentCategory?.name || "");
+  }, [currentCategory, setSelectedCategory]);
+
+  useDocumentTitle(
+    currentCategory
+      ? `Resep ${currentCategory.name} | RecipeMate`
+      : "RecipeMate - Good Food, Good Mood",
+    "Temukan inspirasi masakan rumahan setiap hari berdasarkan kategori bahan makanan atau tanya asisten AI RecipeMate."
+  );
 
   // Mengambil daftar favorit dari database
   const {
@@ -79,6 +103,7 @@ export default function Dashboard() {
     },
   });
 
+  // Mengarahkan pengguna ke bagian daftar resep
   const scrollToRecipes = () => {
     const scroll = () => {
       document.getElementById("recipes")?.scrollIntoView({
@@ -95,6 +120,7 @@ export default function Dashboard() {
     }
   };
 
+  // Menangani klik tombol favorit
   const handleFavoriteClick = (recipe) => {
     if (!isAuthenticated) {
       toast.error("Silakan login terlebih dahulu untuk menyimpan favorit.");
@@ -105,45 +131,56 @@ export default function Dashboard() {
     toggleFavorite.mutate(recipe);
   };
 
-  const categories = [
-    {
-      name: "Semua",
-      value: "",
-      icon: "🍽️",
-      background: "bg-[#F3E5D5]",
-    },
-    {
-      name: "Daging",
-      value: "Daging",
+  // Tampilan ikon dan warna setiap kategori
+  const categoryStyles = {
+    "Daging": {
       icon: "🥩",
       background: "bg-[#F3D9D0]",
     },
-    {
-      name: "Makanan Laut",
-      value: "Makanan Laut",
+    "Makanan Laut": {
       icon: "🦐",
       background: "bg-[#F5E3C8]",
     },
-    {
-      name: "Sayuran",
-      value: "Sayuran",
+    "Sayuran": {
       icon: "🥬",
       background: "bg-[#E3EAD8]",
     },
-    {
-      name: "Telur, Tahu & Tempe",
-      value: "Telur, Tahu & Tempe",
+    "Telur": {
       icon: "🥚",
       background: "bg-[#EAE0F0]",
     },
-    {
-      name: "Nasi & Mie",
-      value: "Nasi & Mie",
+    "Tahu & Tempe": {
+      icon: "🫘",
+      background: "bg-[#EAE0F0]",
+    },
+    "Telur, Tahu & Tempe": {
+      icon: "🥚",
+      background: "bg-[#EAE0F0]",
+    },
+    "Nasi & Mie": {
       icon: "🍜",
       background: "bg-[#F3DCD8]",
     },
+  };
+
+  // Menggabungkan kategori Semua dengan kategori dari database
+  const categories = [
+    {
+      name: "Semua",
+      slug: "",
+      icon: "🍽️",
+      background: "bg-[#F3E5D5]",
+    },
+    ...categoryList.map((category) => ({
+      ...category,
+      ...(categoryStyles[category.name] || {
+        icon: "🍽️",
+        background: "bg-[#F3E5D5]",
+      }),
+    })),
   ];
 
+  // Mengatur URL gambar resep
   const getImageUrl = (image) => {
     if (!image) return null;
 
@@ -152,7 +189,7 @@ export default function Dashboard() {
       : `http://127.0.0.1:8000/storage/${image}`;
   };
 
-  if (isLoading) {
+  if (isLoading || categoriesLoading) {
     return <p className="p-8 text-[#6F4E37]">Memuat resep...</p>;
   }
 
@@ -166,14 +203,14 @@ export default function Dashboard() {
 
   const recipeList = recipes?.data?.data || [];
 
+  // Memfilter resep berdasarkan pencarian dan slug kategori
   const filteredRecipes = recipeList.filter((recipe) => {
     const matchesSearch = recipe.title
       .toLowerCase()
       .includes(searchTerm.toLowerCase());
 
     const matchesCategory =
-      selectedCategory === "" ||
-      recipe.category?.name === selectedCategory;
+      !slug || recipe.category?.slug === slug;
 
     return matchesSearch && matchesCategory;
   });
@@ -188,7 +225,7 @@ export default function Dashboard() {
           className="absolute inset-0 h-full w-full object-cover object-center"
         />
 
-  <div className="absolute inset-0 bg-gradient-to-r from-[#F0E4D5] via-[#F5EFE6]/95 via-45% to-transparent md:w-[72%]" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#F0E4D5] via-[#F5EFE6]/95 via-45% to-transparent md:w-[72%]" />
 
         {/* Konten hero */}
         <div className="relative z-10 flex min-h-[400px] items-center px-7 py-10 md:px-12">
@@ -270,13 +307,19 @@ export default function Dashboard() {
         {/* CATEGORY FILTER */}
         <div className="flex flex-wrap justify-center gap-5 sm:gap-8 mb-6">
           {categories.map((category) => {
-            const isSelected = selectedCategory === category.value;
+            const isSelected = category.slug === (slug || "");
 
             return (
               <button
-                key={category.name}
+                key={category.slug || "semua"}
                 type="button"
-                onClick={() => setSelectedCategory(category.value)}
+                onClick={() => {
+                  navigate(
+                    category.slug
+                      ? `/categories/${category.slug}`
+                      : "/"
+                  );
+                }}
                 aria-pressed={isSelected}
                 className="group flex min-w-[68px] flex-col items-center gap-2"
               >
@@ -328,7 +371,7 @@ export default function Dashboard() {
               type="button"
               onClick={() => {
                 setSearchTerm("");
-                setSelectedCategory("");
+                navigate("/");
               }}
               className="mt-5 bg-[#6F4E37] text-white px-6 py-2.5 rounded-full hover:bg-[#4B3621] transition"
             >
@@ -406,7 +449,7 @@ export default function Dashboard() {
                     </p>
 
                     <Link
-                      to={`/recipe/${recipe.id}`}
+                      to={`/recipe/${recipe.slug}`}
                       className="block text-center bg-[#6F4E37] text-white rounded-full py-2.5 mt-5 hover:bg-[#4B3621] transition"
                     >
                       View Recipe

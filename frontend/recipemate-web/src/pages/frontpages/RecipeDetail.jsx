@@ -5,16 +5,16 @@ import apiClient from "../../utils/apiClient";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
 
 export default function RecipeDetail() {
-  const { id } = useParams();
+  const { slug } = useParams();
 
   const {
     data: recipe,
     isLoading,
     isError,
   } = useQuery({
-    queryKey: ["recipe", id],
+    queryKey: ["recipe", slug],
     queryFn: async () => {
-      const response = await apiClient.get(`/recipes/${id}`);
+      const response = await apiClient.get(`/recipes/${slug}`);
       return response.data.data;
     },
   });

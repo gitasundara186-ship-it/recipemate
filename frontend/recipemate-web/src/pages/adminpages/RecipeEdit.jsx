@@ -6,7 +6,7 @@ import toast from "react-hot-toast";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
 
 export default function RecipeEdit() {
-  const { id } = useParams();
+  const { slug } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -23,9 +23,9 @@ export default function RecipeEdit() {
   const [previewUrl, setPreviewUrl] = useState(null);
 
   const { data: recipe, isLoading } = useQuery({
-    queryKey: ["recipe", id],
+    queryKey: ["recipe", slug],
     queryFn: async () => {
-      const response = await apiClient.get(`/recipes/${id}`);
+      const response = await apiClient.get(`/recipes/${slug}`);
       return response.data.data;
     },
   });
@@ -61,7 +61,7 @@ export default function RecipeEdit() {
 
   const updateRecipe = useMutation({
     mutationFn: async (payload) => {
-      const response = await apiClient.post(`/recipes/${id}`, payload, {
+      const response = await apiClient.post(`/recipes/${slug}`, payload, {
         headers: { "Content-Type": "multipart/form-data" },
       });
       return response.data;
@@ -69,7 +69,7 @@ export default function RecipeEdit() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["recipes"] });
       queryClient.invalidateQueries({ queryKey: ["admin-recipes"] });
-      queryClient.invalidateQueries({ queryKey: ["recipe", id] });
+      queryClient.invalidateQueries({ queryKey: ["recipe", slug] });
       toast.success("Resep berhasil diperbarui!");
       navigate("/admin/recipes");
     },

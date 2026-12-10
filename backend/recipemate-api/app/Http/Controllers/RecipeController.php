@@ -24,7 +24,6 @@ class RecipeController extends Controller
 
     public function store(Request $request)
     {
-        // Validasi data utama resep.
         $validated = $request->validate([
             'user_id' => 'nullable|exists:users,id',
             'category_id' => 'nullable|exists:categories,id',
@@ -38,7 +37,6 @@ class RecipeController extends Controller
             'ingredient_items' => 'nullable|json',
         ]);
 
-        // Siapkan bahan terstruktur jika dikirim dari frontend.
         $ingredientItems = [];
 
         if ($request->filled('ingredient_items')) {
@@ -47,7 +45,6 @@ class RecipeController extends Controller
                 true
             );
 
-            // Validasi struktur data bahan.
             Validator::make(
                 ['ingredient_items' => $ingredientItems],
                 [
@@ -64,16 +61,13 @@ class RecipeController extends Controller
             )->validate();
         }
 
-        // Simpan gambar jika tersedia.
         if ($request->hasFile('image')) {
             $validated['image'] = $request->file('image')
                 ->store('recipes', 'public');
         }
 
-        // Jangan masukkan ingredient_items ke tabel recipes.
         unset($validated['ingredient_items']);
 
-        // Simpan resep dan relasi bahan dalam satu transaksi.
         $recipe = DB::transaction(function () use (
             $validated,
             $ingredientItems
@@ -106,12 +100,14 @@ class RecipeController extends Controller
         ], 201);
     }
 
-    public function show($id)
+    public function show($slug)
     {
         $recipe = Recipe::with([
             'category',
             'ingredientsList',
-        ])->findOrFail($id);
+        ])
+            ->where('slug', $slug)
+            ->firstOrFail();
 
         return response()->json([
             'success' => true,
@@ -119,9 +115,9 @@ class RecipeController extends Controller
         ]);
     }
 
-    public function update(Request $request, $id)
+    public function update(Request $request, $slug)
     {
-        $recipe = Recipe::findOrFail($id);
+        $recipe = Recipe::where('slug', $slug)->firstOrFail();
 
         $validated = $request->validate([
             'category_id' => 'nullable|exists:categories,id',
@@ -155,9 +151,9 @@ class RecipeController extends Controller
         ]);
     }
 
-    public function destroy($id)
+    public function destroy($slug)
     {
-        $recipe = Recipe::findOrFail($id);
+        $recipe = Recipe::where('slug', $slug)->firstOrFail();
 
         if (
             $recipe->image &&

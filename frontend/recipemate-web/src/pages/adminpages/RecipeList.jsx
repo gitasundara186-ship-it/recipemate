@@ -12,7 +12,7 @@ export default function RecipeList() {
 
   const [recipes, setRecipes] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [deletingId, setDeletingId] = useState(null);
+  const [deletingSlug, setDeletingSlug] = useState(null);
 
   const loadRecipes = async () => {
     try {
@@ -30,7 +30,7 @@ export default function RecipeList() {
     loadRecipes();
   }, []);
 
-  const handleDelete = async (id) => {
+  const handleDelete = async (slug) => {
     const confirmed = window.confirm(
       "Yakin ingin menghapus resep ini?"
     );
@@ -38,12 +38,12 @@ export default function RecipeList() {
     if (!confirmed) return;
 
     try {
-      setDeletingId(id);
+      setDeletingSlug(slug);
 
-      const response = await apiClient.delete(`/recipes/${id}`);
+      const response = await apiClient.delete(`/recipes/${slug}`);
 
       setRecipes((previousRecipes) =>
-        previousRecipes.filter((recipe) => recipe.id !== id)
+        previousRecipes.filter((recipe) => recipe.slug !== slug)
       );
 
       toast.success(
@@ -57,7 +57,7 @@ export default function RecipeList() {
           "Resep gagal dihapus. Silakan coba lagi."
       );
     } finally {
-      setDeletingId(null);
+      setDeletingSlug(null);
     }
   };
 
@@ -143,18 +143,18 @@ export default function RecipeList() {
 
                   <td className="py-3 px-5 text-right space-x-2">
                     <Link
-                      to={`/admin/recipes/edit/${item.id}`}
+                      to={`/admin/recipes/edit/${item.slug}`}
                       className="inline-block px-3.5 py-1.5 rounded-lg bg-[#EFE7DC] hover:bg-[#E2D5C3] text-[#4A3423] font-medium transition"
                     >
                       Edit
                     </Link>
 
                     <button
-                      onClick={() => handleDelete(item.id)}
-                      disabled={deletingId === item.id}
+                      onClick={() => handleDelete(item.slug)}
+                      disabled={deletingSlug === item.slug}
                       className="px-3.5 py-1.5 rounded-lg bg-[#FBEAE8] hover:bg-[#F5D3CF] text-[#A64438] font-medium transition disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      {deletingId === item.id ? "Menghapus..." : "Hapus"}
+                      {deletingSlug === item.slug ? "Menghapus..." : "Hapus"}
                     </button>
                   </td>
                 </tr>

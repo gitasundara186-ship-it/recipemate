@@ -15,6 +15,19 @@ class CategoryController extends Controller
         ]);
     }
 
+    public function show($slug)
+    {
+        $category = Category::where('slug', $slug)->firstOrFail();
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'category' => $category,
+                'recipes' => $category->recipes()->with('category')->get(),
+            ],
+        ]);
+    }
+
     public function store(Request $request)
     {
         $validated = $request->validate([
