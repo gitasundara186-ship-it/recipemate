@@ -10,6 +10,7 @@ class IngredientSeeder extends Seeder
     public function run(): void
     {
         $now = now();
+
         $ingredients = [
             'Beras Putih',
             'Telur Ayam',
@@ -26,6 +27,9 @@ class IngredientSeeder extends Seeder
             'Daun Bawang',
             'Susu Cair Full Cream',
             'Bubuk Cokelat',
+            'Tahu Putih',
+            'Tempe',
+            'Udang Segar',
         ];
 
         foreach ($ingredients as $name) {

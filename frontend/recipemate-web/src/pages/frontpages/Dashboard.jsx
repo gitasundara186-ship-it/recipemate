@@ -9,6 +9,16 @@ import { useAuth } from "../../contexts/AuthContext";
 import apiClient from "../../utils/apiClient";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
 
+const resolveRecipeImage = (imagePath) => {
+  if (!imagePath) return null;
+  if (imagePath.startsWith("http")) return imagePath;
+  const cleanPath = imagePath.replace(/^\/+/, "");
+  if (cleanPath.startsWith("images/") || cleanPath.startsWith("storage/")) {
+    return `http://localhost:8000/${cleanPath}`;
+  }
+  return `http://localhost:8000/storage/${cleanPath}`;
+};
+
 export default function Dashboard() {
   const stripHtml = (html) => {
     if (!html) return "";
@@ -20,6 +30,7 @@ export default function Dashboard() {
       .replace(/\s+/g, " ")
       .trim();
   };
+
   const {
     searchTerm,
     setSearchTerm,
@@ -189,15 +200,6 @@ export default function Dashboard() {
       }),
     })),
   ];
-
-  // Mengatur URL gambar resep
-  const getImageUrl = (image) => {
-    if (!image) return null;
-
-    return image.startsWith("http")
-      ? image
-      : `http://127.0.0.1:8000/storage/${image}`;
-  };
 
   if (isLoading || categoriesLoading) {
     return <p className="p-8 text-[#6F4E37]">Memuat resep...</p>;
@@ -396,7 +398,7 @@ export default function Dashboard() {
               );
 
               const isFavorite = !!favorite;
-              const imageUrl = getImageUrl(recipe.image);
+              const imageUrl = resolveRecipeImage(recipe.image);
 
               return (
                 <div
@@ -408,6 +410,9 @@ export default function Dashboard() {
                       <img
                         src={imageUrl}
                         alt={recipe.title}
+                        onError={(e) => {
+                          e.currentTarget.style.display = "none";
+                        }}
                         className="w-full h-full object-cover"
                       />
                     ) : (
