@@ -1,3 +1,4 @@
+
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
@@ -486,12 +487,23 @@ export default function Dashboard() {
                       {stripHtml(recipe.description) || "Tidak ada deskripsi."}
                     </p>
 
-                    <Link
-                      to={`/recipe/${recipe.slug}`}
-                      className="block text-center bg-[#6F4E37] text-white rounded-full py-2.5 mt-5 hover:bg-[#4B3621] transition"
-                    >
-                      View Recipe
-                    </Link>
+                    {recipe.slug ? (
+                      <Link
+                        to={`/recipe/${recipe.slug}`}
+                        className="block text-center bg-[#6F4E37] text-white rounded-full py-2.5 mt-5 hover:bg-[#4B3621] transition"
+                      >
+                        View Recipe
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled
+                        title="Resep ini belum memiliki slug."
+                        className="block w-full text-center bg-gray-300 text-gray-600 rounded-full py-2.5 mt-5 cursor-not-allowed"
+                      >
+                        URL Resep Belum Tersedia
+                      </button>
+                    )}
                   </div>
                 </div>
               );

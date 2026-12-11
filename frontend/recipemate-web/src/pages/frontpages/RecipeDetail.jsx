@@ -127,12 +127,22 @@ export default function RecipeDetail() {
   }, [recipe]);
 
   const getImageUrl = (image) => {
-    if (!image) return null;
+  if (!image) return null;
 
-    return image.startsWith("http")
-      ? image
-      : `http://127.0.0.1:8000/storage/${image}`;
-  };
+  if (image.startsWith("http")) {
+    return image;
+  }
+
+  if (image.startsWith("/")) {
+    return `http://127.0.0.1:8000${image}`;
+  }
+
+  if (image.startsWith("images/")) {
+    return `http://127.0.0.1:8000/${image}`;
+  }
+
+  return `http://127.0.0.1:8000/storage/${image}`;
+};
 
   // Mengolah daftar bahan
   const ingredients = (() => {

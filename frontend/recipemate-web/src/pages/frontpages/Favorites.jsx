@@ -201,12 +201,18 @@ export default function Favorites() {
                   {/* CARD FOOTER */}
                   <div className="flex items-center justify-between mt-6 pt-4 border-t border-[#EFE6DB]">
 
-                    <Link
-                      to={`/recipe/${recipe.id}`}
-                      className="text-sm font-semibold text-[#795C3A] hover:text-[#4B3621] transition"
-                    >
-                      View Recipe →
-                    </Link>
+                    {recipe.slug ? (
+                      <Link
+                        to={`/recipe/${recipe.slug}`}
+                        className="text-sm font-semibold text-[#795C3A] hover:text-[#4B3621] transition"
+                      >
+                        View Recipe →
+                      </Link>
+                    ) : (
+                      <span className="text-sm text-gray-400">
+                        URL resep belum tersedia
+                      </span>
+                    )}
 
                     <span className="text-xs text-[#A18B75]">
                       ♥ Favorite
