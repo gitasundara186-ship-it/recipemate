@@ -1,6 +1,10 @@
-
-import { Link, useNavigate } from "react-router-dom";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import {
+  useQuery,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import useRecipeStore from "../../store/useRecipeStore";
 
@@ -11,7 +15,10 @@ import useDocumentTitle from "../../hooks/useDocumentTitle";
 
 const resolveRecipeImage = (imagePath) => {
   if (!imagePath) return null;
-  if (imagePath.startsWith("http")) return imagePath;
+
+  if (imagePath.startsWith("http")) {
+    return imagePath;
+  }
 
   const cleanPath = imagePath.replace(/^\/+/, "");
 
@@ -25,8 +32,18 @@ const resolveRecipeImage = (imagePath) => {
   return `http://localhost:8000/storage/${cleanPath}`;
 };
 
+const createSlug = (name) => {
+  return name
+    .toLowerCase()
+    .trim()
+    .replace(/&/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+};
+
 export default function Dashboard() {
   const navigate = useNavigate();
+  const { slug } = useParams();
   const queryClient = useQueryClient();
 
   const {
@@ -42,7 +59,10 @@ export default function Dashboard() {
   const stripHtml = (html) => {
     if (!html) return "";
 
-    const doc = new DOMParser().parseFromString(html, "text/html");
+    const doc = new DOMParser().parseFromString(
+      html,
+      "text/html"
+    );
 
     return (doc.body.textContent || "")
       .replace(/\u00a0/g, " ")
@@ -68,12 +88,35 @@ export default function Dashboard() {
       ? categoriesResponse.data.data
       : [];
 
-  // Dynamic SEO
+  // Menentukan kategori berdasarkan URL
+  const activeCategory = slug
+    ? categoryList.find(
+        (category) =>
+          (category.slug || createSlug(category.name)) === slug
+      )?.name || ""
+    : "";
+
+  // Sinkronisasi kategori URL dengan Zustand
+  useEffect(() => {
+    if (categoriesLoading) return;
+
+    setSelectedCategory(activeCategory);
+  }, [
+    slug,
+    categoriesLoading,
+    categoriesResponse,
+    activeCategory,
+    setSelectedCategory,
+  ]);
+
+  // Dynamic SEO berdasarkan kategori
   useDocumentTitle(
-    selectedCategory
-      ? `Resep ${selectedCategory} | RecipeMate`
+    activeCategory
+      ? `Resep ${activeCategory} | RecipeMate`
       : "RecipeMate - Good Food, Good Mood",
-    "Temukan inspirasi masakan rumahan setiap hari berdasarkan kategori bahan makanan atau tanya asisten AI RecipeMate."
+    activeCategory
+      ? `Temukan berbagai resep ${activeCategory.toLowerCase()} praktis dan lezat di RecipeMate.`
+      : "Temukan inspirasi masakan rumahan setiap hari berdasarkan kategori bahan makanan atau tanya asisten AI RecipeMate."
   );
 
   // Mengambil favorit pengguna
@@ -100,7 +143,10 @@ export default function Dashboard() {
       );
 
       if (existingFavorite) {
-        await apiClient.delete(`/favorites/${existingFavorite.id}`);
+        await apiClient.delete(
+          `/favorites/${existingFavorite.id}`
+        );
+
         return "removed";
       }
 
@@ -131,11 +177,19 @@ export default function Dashboard() {
     },
   });
 
-  // Filter kategori berdasarkan nama
-  const handleCategoryClick = (categoryName) => {
-    setSelectedCategory(
-      categoryName === "Semua" ? "" : categoryName
-    );
+  // Navigasi kategori sekaligus mengubah URL
+  const handleCategoryClick = (category) => {
+    if (category.name === "Semua") {
+      setSelectedCategory("");
+      navigate("/");
+      return;
+    }
+
+    const categorySlug =
+      category.slug || createSlug(category.name);
+
+    setSelectedCategory(category.name);
+    navigate(`/categories/${categorySlug}`);
   };
 
   // Scroll ke daftar resep
@@ -241,7 +295,7 @@ export default function Dashboard() {
     ).trim().toLowerCase();
 
     const selectedCategoryName = (
-      selectedCategory || ""
+      activeCategory || ""
     ).trim().toLowerCase();
 
     const matchesCategory =
@@ -348,14 +402,14 @@ export default function Dashboard() {
           {categories.map((category) => {
             const isSelected =
               category.name === "Semua"
-                ? !selectedCategory
-                : selectedCategory === category.name;
+                ? !activeCategory
+                : activeCategory === category.name;
 
             return (
               <button
                 key={category.id ?? category.name}
                 type="button"
-                onClick={() => handleCategoryClick(category.name)}
+                onClick={() => handleCategoryClick(category)}
                 aria-pressed={isSelected}
                 className="group flex min-w-[68px] flex-col items-center gap-2"
               >
@@ -408,6 +462,7 @@ export default function Dashboard() {
               onClick={() => {
                 setSearchTerm("");
                 setSelectedCategory("");
+                navigate("/");
               }}
               className="mt-5 bg-[#6F4E37] text-white px-6 py-2.5 rounded-full hover:bg-[#4B3621] transition"
             >
