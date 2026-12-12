@@ -13,24 +13,18 @@ import { useAuth } from "../../contexts/AuthContext";
 import apiClient from "../../utils/apiClient";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
 
+const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+
 const resolveRecipeImage = (imagePath) => {
   if (!imagePath) return null;
-
-  if (imagePath.startsWith("http")) {
-    return imagePath;
-  }
-
+  if (imagePath.startsWith("http")) return imagePath;
   const cleanPath = imagePath.replace(/^\/+/, "");
-
-  if (
-    cleanPath.startsWith("images/") ||
-    cleanPath.startsWith("storage/")
-  ) {
-    return `http://localhost:8000/${cleanPath}`;
+  if (cleanPath.startsWith("images/") || cleanPath.startsWith("storage/")) {
+    return `${API_BASE_URL}/${cleanPath}`;
   }
-
-  return `http://localhost:8000/storage/${cleanPath}`;
+  return `${API_BASE_URL}/storage/${cleanPath}`;
 };
+
 
 const createSlug = (name) => {
   return name
