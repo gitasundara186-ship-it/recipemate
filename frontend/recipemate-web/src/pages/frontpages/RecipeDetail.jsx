@@ -5,6 +5,8 @@ import DOMPurify from "dompurify";
 import apiClient from "../../utils/apiClient";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
 
+const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+
 // Memisahkan instruksi menjadi beberapa langkah
 function parseInstructions(instructions) {
   if (!instructions) return [];
@@ -81,10 +83,6 @@ export default function RecipeDetail() {
     ? DOMPurify.sanitize(recipe.description.replace(/&nbsp;/g, " "))
     : "";
 
-  const cleanInstructions = recipe?.instructions
-    ? DOMPurify.sanitize(recipe.instructions)
-    : "";
-
   const instructionSteps = parseInstructions(
     recipe?.instructions
   );
@@ -127,28 +125,26 @@ export default function RecipeDetail() {
   }, [recipe]);
 
   const getImageUrl = (image) => {
-  if (!image) return null;
+    if (!image) return null;
 
-  if (image.startsWith("http")) {
-    return image;
-  }
+    if (image.startsWith("http")) {
+      return image;
+    }
 
-  if (image.startsWith("/")) {
-    return `http://127.0.0.1:8000${image}`;
-  }
+    const cleanPath = image.replace(/^\/+/, "");
 
-  if (image.startsWith("images/")) {
-    return `http://127.0.0.1:8000/${image}`;
-  }
+    if (cleanPath.startsWith("images/") || cleanPath.startsWith("storage/")) {
+      return `${API_BASE_URL}/${cleanPath}`;
+    }
 
-  return `http://127.0.0.1:8000/storage/${image}`;
-};
+    return `${API_BASE_URL}/storage/${cleanPath}`;
+  };
 
   // Mengolah daftar bahan
   const ingredients = (() => {
     if (!recipe) return [];
 
-    if (Array.isArray(recipe.ingredientsList)) {
+    if (Array.isArray(recipe.ingredientsList) && recipe.ingredientsList.length > 0) {
       return recipe.ingredientsList
         .map((item) => {
           const ingredient =
@@ -159,9 +155,13 @@ export default function RecipeDetail() {
           const quantity =
             item.pivot?.quantity || item.quantity;
 
-          return quantity
-            ? `${quantity} ${ingredient || ""}`.trim()
-            : ingredient;
+          const unit =
+            item.pivot?.unit || item.unit;
+
+          return [quantity, unit, ingredient]
+            .filter(Boolean)
+            .join(" ")
+            .trim();
         })
         .filter(Boolean);
     }
