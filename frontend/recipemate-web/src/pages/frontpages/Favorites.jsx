@@ -4,6 +4,8 @@ import toast from "react-hot-toast";
 import apiClient from "../../utils/apiClient";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
 
+const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+
 // Mengatur URL gambar agar sesuai dengan lokasi penyimpanan
 const getImageUrl = (image) => {
   if (!image) return null;
@@ -18,10 +20,30 @@ const getImageUrl = (image) => {
     cleanPath.startsWith("images/") ||
     cleanPath.startsWith("storage/")
   ) {
-    return `http://localhost:8000/${cleanPath}`;
+    return `${API_BASE_URL}/${cleanPath}`;
   }
 
-  return `http://localhost:8000/storage/${cleanPath}`;
+  return `${API_BASE_URL}/storage/${cleanPath}`;
+};
+
+const createSlug = (name) => {
+  return name
+    .toLowerCase()
+    .trim()
+    .replace(/&/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+};
+
+const stripHtml = (html) => {
+  if (!html) return "";
+
+  const doc = new DOMParser().parseFromString(html, "text/html");
+
+  return (doc.body.textContent || "")
+    .replace(/\u00a0/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 };
 
 export default function Favorites() {
@@ -145,6 +167,9 @@ export default function Favorites() {
             if (!recipe) return null;
 
             const imageUrl = getImageUrl(recipe.image);
+            const recipeSlug =
+              recipe.slug ||
+              (recipe.title ? createSlug(recipe.title) : recipe.id);
 
             return (
               <div
@@ -195,15 +220,16 @@ export default function Favorites() {
                   </h3>
 
                   <p className="text-sm text-[#796653] leading-relaxed line-clamp-2 min-h-10">
-                    {recipe.description || "A delicious recipe waiting to be tried."}
+                    {stripHtml(recipe.description) ||
+                      "A delicious recipe waiting to be tried."}
                   </p>
 
                   {/* CARD FOOTER */}
                   <div className="flex items-center justify-between mt-6 pt-4 border-t border-[#EFE6DB]">
 
-                    {recipe.slug ? (
+                    {recipeSlug ? (
                       <Link
-                        to={`/recipe/${recipe.slug}`}
+                        to={`/recipe/${recipeSlug}`}
                         className="text-sm font-semibold text-[#795C3A] hover:text-[#4B3621] transition"
                       >
                         View Recipe →

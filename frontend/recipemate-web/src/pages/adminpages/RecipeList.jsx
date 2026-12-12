@@ -4,6 +4,31 @@ import toast from "react-hot-toast";
 import apiClient from "../../utils/apiClient";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
 
+const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+
+const resolveRecipeImage = (image) => {
+  if (!image) return null;
+  if (image.startsWith("http")) return image;
+  const cleanPath = image.replace(/^\/+/, "");
+  if (cleanPath.startsWith("images/") || cleanPath.startsWith("storage/")) {
+    return `${API_BASE_URL}/${cleanPath}`;
+  }
+  return `${API_BASE_URL}/storage/${cleanPath}`;
+};
+
+const createSlug = (name) => {
+  return name
+    .toLowerCase()
+    .trim()
+    .replace(/&/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+};
+
+const getRecipeSlug = (recipe) => {
+  return recipe.slug || (recipe.title ? createSlug(recipe.title) : String(recipe.id));
+};
+
 export default function RecipeList() {
   useDocumentTitle(
     "Kelola Resep | Admin RecipeMate",
@@ -12,7 +37,7 @@ export default function RecipeList() {
 
   const [recipes, setRecipes] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [deletingSlug, setDeletingSlug] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
 
   const loadRecipes = async () => {
     try {
@@ -30,20 +55,22 @@ export default function RecipeList() {
     loadRecipes();
   }, []);
 
-  const handleDelete = async (slug) => {
+  const handleDelete = async (item) => {
     const confirmed = window.confirm(
-      "Yakin ingin menghapus resep ini?"
+      `Yakin ingin menghapus resep "${item.title}"?`
     );
 
     if (!confirmed) return;
 
-    try {
-      setDeletingSlug(slug);
+    const identifier = getRecipeSlug(item);
 
-      const response = await apiClient.delete(`/recipes/${slug}`);
+    try {
+      setDeletingId(item.id);
+
+      const response = await apiClient.delete(`/recipes/${identifier}`);
 
       setRecipes((previousRecipes) =>
-        previousRecipes.filter((recipe) => recipe.slug !== slug)
+        previousRecipes.filter((recipe) => recipe.id !== item.id)
       );
 
       toast.success(
@@ -57,7 +84,7 @@ export default function RecipeList() {
           "Resep gagal dihapus. Silakan coba lagi."
       );
     } finally {
-      setDeletingSlug(null);
+      setDeletingId(null);
     }
   };
 
@@ -107,58 +134,63 @@ export default function RecipeList() {
                 </td>
               </tr>
             ) : (
-              recipes.map((item) => (
-                <tr key={item.id} className="hover:bg-[#FDFBF7]">
-                  <td className="py-3 px-5">
-                    {item.image ? (
-                      <img
-                        src={
-                          item.image.startsWith("http")
-                            ? item.image
-                            : `http://127.0.0.1:8000/storage/${item.image}`
-                        }
-                        alt={item.title}
-                        className="w-14 h-14 object-cover rounded-xl border border-[#EAE2D6]"
-                      />
-                    ) : (
-                      <div className="w-14 h-14 rounded-xl bg-[#F5EFE6] border border-[#EAE2D6] flex items-center justify-center text-xs text-[#9C8B7D]">
-                        No Img
-                      </div>
-                    )}
-                  </td>
+              recipes.map((item) => {
+                const imageUrl = resolveRecipeImage(item.image);
+                const recipeSlug = getRecipeSlug(item);
 
-                  <td className="py-3 px-5 font-semibold text-[#4A3423]">
-                    {item.title}
-                  </td>
+                return (
+                  <tr key={item.id} className="hover:bg-[#FDFBF7]">
+                    <td className="py-3 px-5">
+                      {imageUrl ? (
+                        <img
+                          src={imageUrl}
+                          alt={item.title}
+                          onError={(e) => {
+                            e.currentTarget.style.display = "none";
+                          }}
+                          className="w-14 h-14 object-cover rounded-xl border border-[#EAE2D6]"
+                        />
+                      ) : (
+                        <div className="w-14 h-14 rounded-xl bg-[#F5EFE6] border border-[#EAE2D6] flex items-center justify-center text-xs text-[#9C8B7D]">
+                          No Img
+                        </div>
+                      )}
+                    </td>
 
-                  <td className="py-3 px-5 text-[#7D6B5D]">
-                    {item.category?.name ?? "-"}
-                  </td>
+                    <td className="py-3 px-5 font-semibold text-[#4A3423]">
+                      {item.title}
+                    </td>
 
-                  <td className="py-3 px-5 text-[#7D6B5D]">
-                    {item.cooking_time
-                      ? `${item.cooking_time} menit`
-                      : "-"}
-                  </td>
+                    <td className="py-3 px-5 text-[#7D6B5D]">
+                      {item.category?.name ?? "-"}
+                    </td>
 
-                  <td className="py-3 px-5 text-right space-x-2">
-                    <Link
-                      to={`/admin/recipes/edit/${item.slug}`}
-                      className="inline-block px-3.5 py-1.5 rounded-lg bg-[#EFE7DC] hover:bg-[#E2D5C3] text-[#4A3423] font-medium transition"
-                    >
-                      Edit
-                    </Link>
+                    <td className="py-3 px-5 text-[#7D6B5D]">
+                      {item.cooking_time
+                        ? `${item.cooking_time} menit`
+                        : "-"}
+                    </td>
 
-                    <button
-                      onClick={() => handleDelete(item.slug)}
-                      disabled={deletingSlug === item.slug}
-                      className="px-3.5 py-1.5 rounded-lg bg-[#FBEAE8] hover:bg-[#F5D3CF] text-[#A64438] font-medium transition disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      {deletingSlug === item.slug ? "Menghapus..." : "Hapus"}
-                    </button>
-                  </td>
-                </tr>
-              ))
+                    <td className="py-3 px-5 text-right space-x-2">
+                      <Link
+                        to={`/admin/recipes/edit/${recipeSlug}`}
+                        className="inline-block px-3.5 py-1.5 rounded-lg bg-[#EFE7DC] hover:bg-[#E2D5C3] text-[#4A3423] font-medium transition"
+                      >
+                        Edit
+                      </Link>
+
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(item)}
+                        disabled={deletingId === item.id}
+                        className="px-3.5 py-1.5 rounded-lg bg-[#FBEAE8] hover:bg-[#F5D3CF] text-[#A64438] font-medium transition disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        {deletingId === item.id ? "Menghapus..." : "Hapus"}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>

@@ -6,6 +6,18 @@ import toast from "react-hot-toast";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
 import RichTextEditor from "../../components/RichTextEditor";
 
+const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+
+const resolveRecipeImage = (image) => {
+  if (!image) return null;
+  if (image.startsWith("http")) return image;
+  const cleanPath = image.replace(/^\/+/, "");
+  if (cleanPath.startsWith("images/") || cleanPath.startsWith("storage/")) {
+    return `${API_BASE_URL}/${cleanPath}`;
+  }
+  return `${API_BASE_URL}/storage/${cleanPath}`;
+};
+
 export default function RecipeEdit() {
   const { slug } = useParams();
   const navigate = useNavigate();
@@ -56,11 +68,7 @@ export default function RecipeEdit() {
       });
 
       if (recipe.image) {
-        setPreviewUrl(
-          recipe.image.startsWith("http")
-            ? recipe.image
-            : `http://127.0.0.1:8000/storage/${recipe.image}`
-        );
+        setPreviewUrl(resolveRecipeImage(recipe.image));
       }
 
       setEditorReady(true);
