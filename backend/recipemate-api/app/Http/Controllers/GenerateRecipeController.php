@@ -38,7 +38,7 @@ class GenerateRecipeController extends Controller
 
                 if (!empty($matchedRecipes)) {
                     $count = count($matchedRecipes);
-                    $catalogReply = "Kami menemukan **{$count} resep di katalog RecipeMate** yang seluruh bahannya sesuai dengan bahan yang kamu miliki:";
+                    $catalogReply = "Kami menemukan **{$count} resep di katalog RecipeMate** yang sesuai dengan bahan yang kamu miliki:";
                     $titles = collect($matchedRecipes)->pluck('title')->implode(', ');
 
                     $this->recordAiInteraction(
@@ -59,10 +59,7 @@ class GenerateRecipeController extends Controller
                 }
             }
 
-            // 2. Teruskan ke Groq AI untuk:
-            //    (a) bahan dapur valid yang belum melengkapi satu pun resep katalog (mis. baru 2-3 bahan),
-            //    (b) pertanyaan lanjutan masakan,
-            //    (c) penolakan cerdas & sopan untuk bahan ekstrem/ngawur atau pertanyaan di luar topik kuliner.
+            // 2. Teruskan ke Groq AI untuk bahan valid belum lengkap, pertanyaan lanjutan, atau penolakan guardrail
             $apiKey = config('services.groq.key');
 
             if (!$apiKey) {
@@ -109,7 +106,6 @@ class GenerateRecipeController extends Controller
                 ], 502);
             }
 
-            // Deteksi tag penolakan agar tetap tercatat rapi di AiLog Admin
             $rejectionReason = null;
             $isRejected = false;
 
@@ -159,7 +155,6 @@ class GenerateRecipeController extends Controller
 
     /**
      * Membuat draft resep menggunakan AI khusus Admin.
-     * Draft belum disimpan ke database.
      */
     public function generateDraft(Request $request): JsonResponse
     {
@@ -401,7 +396,7 @@ PROMPT;
     }
 
     /**
-     * Mengekstrak bahan terdaftar dari pesan user untuk pencocokan katalog.
+     * Mengekstrak bahan terdaftar dari pesan user untuk mendeteksi adanya input bahan valid.
      */
     private function extractRegisteredIngredients(string $message): array
     {
@@ -455,8 +450,7 @@ PROMPT;
 
     /**
      * Mencari resep di katalog database yang SELURUH bahan wajibnya dimiliki user.
-     * Jika user hanya mengetik 2-3 bahan (tidak lengkap untuk satu resep katalog penuh),
-     * kembalikan array kosong agar dijawab oleh Groq AI biasa.
+     * Mendukung baik relasi pivot `ingredientsList` maupun kolom teks `ingredients`.
      */
     private function findMatchingCatalogRecipes(string $rawMessage): array
     {
@@ -464,43 +458,58 @@ PROMPT;
         if (str_contains($normalizedUserMessage, 'nasi')) {
             $normalizedUserMessage .= ' beras';
         }
+        if (str_contains($normalizedUserMessage, 'beras')) {
+            $normalizedUserMessage .= ' nasi';
+        }
 
-        // Bumbu dasar dapur yang wajar diasumsikan tersedia di rumah
         $basicPantry = [
-            'air', 'garam', 'gula', 'gula pasir', 'merica', 'lada', 'minyak', 'minyak goreng',
+            'air', 'garam', 'gula', 'gula pasir', 'merica', 'lada', 'minyak', 'minyak goreng', 'secukupnya',
         ];
 
         $stopWords = [
             'daging', 'fillet', 'bubuk', 'cair', 'full', 'cream',
             'manis', 'merah', 'putih', 'keriting', 'daun', 'segar', 'halus',
+            'gram', 'kg', 'sdm', 'sdt', 'siung', 'butir', 'buah', 'batang', 'lembar', 'potong', 'secukupnya',
         ];
 
         return Recipe::with(['category', 'ingredientsList'])
             ->get()
             ->filter(function ($recipe) use ($normalizedUserMessage, $basicPantry, $stopWords) {
-                $recipeIngredients = $recipe->ingredientsList;
+                // Ambil daftar bahan dari relasi pivot; jika kosong, ambil dari kolom teks `ingredients`
+                $requiredItems = [];
 
-                if ($recipeIngredients->isEmpty()) {
-                    return false;
+                if ($recipe->ingredientsList->isNotEmpty()) {
+                    $requiredItems = $recipe->ingredientsList->pluck('name')->toArray();
+                } elseif (!empty($recipe->ingredients)) {
+                    $plainIngredients = html_entity_decode(strip_tags((string) $recipe->ingredients), ENT_QUOTES, 'UTF-8');
+                    $requiredItems = preg_split('/[,;\r\n]+/', $plainIngredients) ?: [];
                 }
 
-                // Wajib memenuhi SEMUA bahan non-bumbu-dasar yang dibutuhkan resep ini
-                foreach ($recipeIngredients as $reqIng) {
-                    $reqName = strtolower(trim($reqIng->name));
+                // Bersihkan angka takaran & filter bumbu dasar dapur
+                $meaningfulIngredients = [];
+                foreach ($requiredItems as $rawItem) {
+                    $cleanItem = strtolower(trim(preg_replace('/[0-9\/.,()]+/', ' ', (string) $rawItem)));
+                    $cleanItem = preg_replace('/\b(gram|gr|kg|ml|liter|sdm|sdt|siung|butir|buah|batang|lembar|potong|ikat|papan|bungkus|sachet|secukupnya)\b/', '', $cleanItem);
+                    $cleanItem = trim(preg_replace('/\s+/', ' ', $cleanItem));
 
-                    if ($reqName === '' || in_array($reqName, $basicPantry, true)) {
+                    if ($cleanItem === '' || in_array($cleanItem, $basicPantry, true)) {
                         continue;
                     }
 
-                    $checkName = ($reqName === 'beras' && str_contains($normalizedUserMessage, 'nasi'))
-                        ? 'nasi'
-                        : $reqName;
+                    $meaningfulIngredients[] = $cleanItem;
+                }
 
-                    $isOwned = str_contains($normalizedUserMessage, $checkName);
+                if (empty($meaningfulIngredients)) {
+                    return false;
+                }
+
+                // Wajib memenuhi SEMUA bahan inti resep katalog ini
+                foreach ($meaningfulIngredients as $reqName) {
+                    $isOwned = str_contains($normalizedUserMessage, $reqName);
 
                     if (!$isOwned) {
                         $words = array_filter(
-                            preg_split('/\s+/', $checkName),
+                            preg_split('/\s+/', $reqName),
                             fn ($w) => strlen($w) >= 4 && !in_array($w, $stopWords, true)
                         );
                         foreach ($words as $w) {
@@ -511,7 +520,7 @@ PROMPT;
                         }
                     }
 
-                    // Jika 1 saja bahan penting resep tidak dimiliki user -> jangan tampilkan kartu katalog
+                    // Jika 1 saja bahan penting resep tidak dimiliki user -> gugurkan kartu katalog
                     if (!$isOwned) {
                         return false;
                     }
