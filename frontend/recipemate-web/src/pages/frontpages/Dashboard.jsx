@@ -25,7 +25,6 @@ const resolveRecipeImage = (imagePath) => {
   return `${API_BASE_URL}/storage/${cleanPath}`;
 };
 
-
 const createSlug = (name) => {
   return name
     .toLowerCase()
@@ -472,6 +471,9 @@ export default function Dashboard() {
 
               const isFavorite = !!favorite;
               const imageUrl = resolveRecipeImage(recipe.image);
+              const recipeSlug =
+                recipe.slug ||
+                (recipe.title ? createSlug(recipe.title) : recipe.id);
 
               return (
                 <div
@@ -536,9 +538,9 @@ export default function Dashboard() {
                       {stripHtml(recipe.description) || "Tidak ada deskripsi."}
                     </p>
 
-                    {recipe.slug ? (
+                    {recipeSlug ? (
                       <Link
-                        to={`/recipe/${recipe.slug}`}
+                        to={`/recipe/${recipeSlug}`}
                         className="block text-center bg-[#6F4E37] text-white rounded-full py-2.5 mt-5 hover:bg-[#4B3621] transition"
                       >
                         View Recipe

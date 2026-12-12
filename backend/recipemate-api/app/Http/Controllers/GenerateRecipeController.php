@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class GenerateRecipeController extends Controller
 {
@@ -31,18 +32,18 @@ class GenerateRecipeController extends Controller
             $isFollowUp = !empty($history) && $this->isFollowUpCookingQuestion($validated['message']);
             $detectedRegistered = $this->extractRegisteredIngredients($validated['message']);
 
-            // 1. Cek apakah ada resep di katalog database yang bahan utamanya benar-benar dimiliki user
+            // 1. Cek apakah ada resep di katalog database yang SELURUH bahan wajibnya dimiliki user
             if (!empty($detectedRegistered) && !$isFollowUp) {
-                $matchedRecipes = $this->findMatchingCatalogRecipes($validated['message'], $detectedRegistered);
+                $matchedRecipes = $this->findMatchingCatalogRecipes($validated['message']);
 
                 if (!empty($matchedRecipes)) {
                     $count = count($matchedRecipes);
-                    $catalogReply = "Kami menemukan **{$count} resep di katalog RecipeMate** yang sesuai dengan bahan yang kamu miliki:";
+                    $catalogReply = "Kami menemukan **{$count} resep di katalog RecipeMate** yang seluruh bahannya sesuai dengan bahan yang kamu miliki:";
                     $titles = collect($matchedRecipes)->pluck('title')->implode(', ');
 
                     $this->recordAiInteraction(
                         $validated['message'],
-                        "[Katalog Cocok: {$titles}]",
+                        "[Katalog Cocok Penuh: {$titles}]",
                         'accepted',
                         null
                     );
@@ -59,7 +60,7 @@ class GenerateRecipeController extends Controller
             }
 
             // 2. Teruskan ke Groq AI untuk:
-            //    (a) bahan valid yang belum ada di katalog,
+            //    (a) bahan dapur valid yang belum melengkapi satu pun resep katalog (mis. baru 2-3 bahan),
             //    (b) pertanyaan lanjutan masakan,
             //    (c) penolakan cerdas & sopan untuk bahan ekstrem/ngawur atau pertanyaan di luar topik kuliner.
             $apiKey = config('services.groq.key');
@@ -453,76 +454,73 @@ PROMPT;
     }
 
     /**
-     * Mencari resep di katalog database yang bahan utamanya benar-benar dimiliki user.
+     * Mencari resep di katalog database yang SELURUH bahan wajibnya dimiliki user.
+     * Jika user hanya mengetik 2-3 bahan (tidak lengkap untuk satu resep katalog penuh),
+     * kembalikan array kosong agar dijawab oleh Groq AI biasa.
      */
-    private function findMatchingCatalogRecipes(string $rawMessage, array $detectedRegistered): array
+    private function findMatchingCatalogRecipes(string $rawMessage): array
     {
         $normalizedUserMessage = strtolower($rawMessage);
         if (str_contains($normalizedUserMessage, 'nasi')) {
             $normalizedUserMessage .= ' beras';
         }
 
-        $seasoningsAndSauces = [
-            'bawang putih', 'bawang merah', 'bawang',
-            'cabai merah keriting', 'cabai merah', 'cabai rawit', 'cabai', 'cabe',
-            'kecap manis', 'kecap', 'saus tiram', 'saus',
-            'garam', 'gula pasir', 'gula', 'merica', 'lada',
-            'minyak goreng', 'minyak', 'air', 'daun bawang',
+        // Bumbu dasar dapur yang wajar diasumsikan tersedia di rumah
+        $basicPantry = [
+            'air', 'garam', 'gula', 'gula pasir', 'merica', 'lada', 'minyak', 'minyak goreng',
         ];
 
-        $mainCatalogIngredients = [
-            'ayam', 'udang', 'telur', 'tahu', 'tempe',
-            'beras', 'nasi', 'wortel', 'susu', 'cokelat', 'ikan', 'sapi',
+        $stopWords = [
+            'daging', 'fillet', 'bubuk', 'cair', 'full', 'cream',
+            'manis', 'merah', 'putih', 'keriting', 'daun', 'segar', 'halus',
         ];
-
-        $userMainIngredients = array_values(array_filter(
-            $mainCatalogIngredients,
-            fn ($item) => str_contains($normalizedUserMessage, $item)
-        ));
-
-        if (empty($userMainIngredients)) {
-            return [];
-        }
 
         return Recipe::with(['category', 'ingredientsList'])
             ->get()
-            ->map(function ($recipe) use ($userMainIngredients, $detectedRegistered, $seasoningsAndSauces) {
-                $pivotNames = $recipe->ingredientsList->pluck('name')->implode(' ');
-                $searchableText = strtolower(
-                    $recipe->title . ' ' . $pivotNames . ' ' . ($recipe->ingredients ?? '')
-                );
+            ->filter(function ($recipe) use ($normalizedUserMessage, $basicPantry, $stopWords) {
+                $recipeIngredients = $recipe->ingredientsList;
 
-                // Ubah "telur ayam" menjadi "telur" agar tidak salah terbaca sebagai daging "ayam"
-                $searchableText = str_replace('telur ayam', 'telur', $searchableText);
-                if (str_contains($searchableText, 'nasi')) {
-                    $searchableText .= ' beras';
+                if ($recipeIngredients->isEmpty()) {
+                    return false;
                 }
 
-                $matchedMainCount = 0;
-                foreach ($userMainIngredients as $mainIng) {
-                    if (str_contains($searchableText, $mainIng)) {
-                        $matchedMainCount++;
+                // Wajib memenuhi SEMUA bahan non-bumbu-dasar yang dibutuhkan resep ini
+                foreach ($recipeIngredients as $reqIng) {
+                    $reqName = strtolower(trim($reqIng->name));
+
+                    if ($reqName === '' || in_array($reqName, $basicPantry, true)) {
+                        continue;
+                    }
+
+                    $checkName = ($reqName === 'beras' && str_contains($normalizedUserMessage, 'nasi'))
+                        ? 'nasi'
+                        : $reqName;
+
+                    $isOwned = str_contains($normalizedUserMessage, $checkName);
+
+                    if (!$isOwned) {
+                        $words = array_filter(
+                            preg_split('/\s+/', $checkName),
+                            fn ($w) => strlen($w) >= 4 && !in_array($w, $stopWords, true)
+                        );
+                        foreach ($words as $w) {
+                            if (str_contains($normalizedUserMessage, $w)) {
+                                $isOwned = true;
+                                break;
+                            }
+                        }
+                    }
+
+                    // Jika 1 saja bahan penting resep tidak dimiliki user -> jangan tampilkan kartu katalog
+                    if (!$isOwned) {
+                        return false;
                     }
                 }
 
-                $bonusSeasoningCount = 0;
-                foreach ($detectedRegistered as $regIng) {
-                    if (in_array($regIng, $seasoningsAndSauces, true) && str_contains($searchableText, $regIng)) {
-                        $bonusSeasoningCount++;
-                    }
-                }
-
-                return [
-                    'main_score' => $matchedMainCount,
-                    'bonus_score' => $bonusSeasoningCount,
-                    'recipe' => $recipe,
-                ];
+                return true;
             })
-            ->filter(fn ($item) => $item['main_score'] >= 1)
-            ->sortByDesc(fn ($item) => ($item['main_score'] * 100) + $item['bonus_score'])
             ->take(2)
-            ->map(function ($item) {
-                $recipe = $item['recipe'];
+            ->map(function ($recipe) {
                 $cleanDescription = html_entity_decode(
                     strip_tags($recipe->description ?? ''),
                     ENT_QUOTES,
@@ -542,7 +540,7 @@ PROMPT;
                 return [
                     'id' => $recipe->id,
                     'title' => $recipe->title,
-                    'slug' => $recipe->slug,
+                    'slug' => $recipe->slug ?: Str::slug($recipe->title),
                     'description' => trim($cleanDescription),
                     'image' => $imageUrl,
                     'category' => $recipe->category->name ?? 'Umum',
