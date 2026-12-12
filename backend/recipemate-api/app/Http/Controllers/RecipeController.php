@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 
 class RecipeController extends Controller
 {
@@ -36,6 +37,8 @@ class RecipeController extends Controller
             'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
             'ingredient_items' => 'nullable|json',
         ]);
+
+        $validated['slug'] = $this->generateUniqueSlug($validated['title']);
 
         $ingredientItems = [];
 
@@ -102,12 +105,7 @@ class RecipeController extends Controller
 
     public function show($slug)
     {
-        $recipe = Recipe::with([
-            'category',
-            'ingredientsList',
-        ])
-            ->where('slug', $slug)
-            ->firstOrFail();
+        $recipe = $this->findRecipeBySlugOrFallback((string) $slug, true);
 
         return response()->json([
             'success' => true,
@@ -117,7 +115,7 @@ class RecipeController extends Controller
 
     public function update(Request $request, $slug)
     {
-        $recipe = Recipe::where('slug', $slug)->firstOrFail();
+        $recipe = $this->findRecipeBySlugOrFallback((string) $slug, false);
 
         $validated = $request->validate([
             'category_id' => 'nullable|exists:categories,id',
@@ -129,6 +127,10 @@ class RecipeController extends Controller
             'servings' => 'nullable|integer|min:1',
             'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
         ]);
+
+        if (isset($validated['title']) && empty($recipe->slug)) {
+            $validated['slug'] = $this->generateUniqueSlug($validated['title'], $recipe->id);
+        }
 
         if ($request->hasFile('image')) {
             if (
@@ -153,7 +155,7 @@ class RecipeController extends Controller
 
     public function destroy($slug)
     {
-        $recipe = Recipe::where('slug', $slug)->firstOrFail();
+        $recipe = $this->findRecipeBySlugOrFallback((string) $slug, false);
 
         if (
             $recipe->image &&
@@ -168,5 +170,53 @@ class RecipeController extends Controller
             'success' => true,
             'message' => 'Resep berhasil dihapus',
         ]);
+    }
+
+    /**
+     * Mencari resep berdasarkan kolom slug, ID, atau hasil slug dari title.
+     */
+    private function findRecipeBySlugOrFallback(string $slug, bool $withRelations = false): Recipe
+    {
+        $query = $withRelations
+            ? Recipe::with(['category', 'ingredientsList'])
+            : Recipe::query();
+
+        $recipe = (clone $query)
+            ->where('slug', $slug)
+            ->when(is_numeric($slug), fn ($q) => $q->orWhere('id', (int) $slug))
+            ->first();
+
+        if (!$recipe) {
+            $recipe = (clone $query)
+                ->get()
+                ->first(fn ($item) => Str::slug($item->title) === $slug);
+        }
+
+        if (!$recipe) {
+            abort(404, 'Resep tidak ditemukan.');
+        }
+
+        return $recipe;
+    }
+
+    /**
+     * Membuat slug unik dari judul resep.
+     */
+    private function generateUniqueSlug(string $title, ?int $ignoreId = null): string
+    {
+        $baseSlug = Str::slug($title);
+        $slug = $baseSlug;
+        $counter = 2;
+
+        while (
+            Recipe::where('slug', $slug)
+                ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
+                ->exists()
+        ) {
+            $slug = "{$baseSlug}-{$counter}";
+            $counter++;
+        }
+
+        return $slug;
     }
 }
